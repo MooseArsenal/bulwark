@@ -57,6 +57,10 @@ inputs:
     description: 'Path (in the workspace) to a suppression file'
     required: false
     default: '.bulwark.yml'
+  api-spec:
+    description: 'OpenAPI 3.x / Swagger 2.0 spec to drive API scanning — a path in the workspace or a URL. Enables auth-enforcement, BOLA, and error-handling checks.'
+    required: false
+    default: ''
 
 outputs:
   findings-count:
@@ -91,6 +95,7 @@ runs:
         BW_BASELINE: ${{ inputs.baseline-file }}
         BW_FAIL_ON_NEW: ${{ inputs.fail-on-new }}
         BW_SUPPRESSIONS: ${{ inputs.suppressions-file }}
+        BW_API_SPEC: ${{ inputs.api-spec }}
         BW_WORKSPACE: ${{ github.workspace }}
         BW_AI_FIXES: ${{ inputs.ai-fix-suggestions }}
         BW_AI_MODEL: ${{ inputs.ai-model }}
@@ -105,6 +110,13 @@ runs:
         if [ "$BW_ALLOW_PRIVATE" = "true" ]; then ARGS+=(--allow-private); fi
         if [ -n "$BW_BASELINE" ]; then ARGS+=(--baseline "/workspace/$BW_BASELINE"); fi
         if [ "$BW_FAIL_ON_NEW" = "true" ]; then ARGS+=(--fail-on-new); fi
+        # An API spec can be a workspace file (mounted) or a URL (passed as-is).
+        if [ -n "$BW_API_SPEC" ]; then
+          case "$BW_API_SPEC" in
+            http://*|https://*) ARGS+=(--api-spec "$BW_API_SPEC") ;;
+            *) ARGS+=(--api-spec "/workspace/$BW_API_SPEC") ;;
+          esac
+        fi
         # The CLI's cwd is inside the container, so its .bulwark.yml
         # auto-discovery can't see the workspace — pass the path explicitly.
         if [ -n "$BW_SUPPRESSIONS" ] && [ -f "$BW_WORKSPACE/$BW_SUPPRESSIONS" ]; then
