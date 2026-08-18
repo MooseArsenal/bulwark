@@ -45,11 +45,26 @@ inputs:
     description: 'Model for AI fix suggestions (default: the CLI default, claude-opus-5-5)'
     required: false
     default: ''
+  baseline-file:
+    description: 'Path (in the workspace) to a previous scan JSON to diff against; findings are marked new/recurring/resolved'
+    required: false
+    default: ''
+  fail-on-new:
+    description: 'Gate only on NEW findings vs the baseline — recurring ones report but never fail the build. Requires baseline-file.'
+    required: false
+    default: 'false'
+  suppressions-file:
+    description: 'Path (in the workspace) to a suppression file'
+    required: false
+    default: '.bulwark.yml'
 
 outputs:
   findings-count:
     description: 'Total number of findings'
     value: ${{ steps.scan.outputs.findings-count }}
+  new-findings-count:
+    description: 'Number of NEW findings vs the baseline (empty when no baseline given)'
+    value: ${{ steps.scan.outputs.new-findings-count }}
   highest-severity:
     description: 'Highest severity found'
     value: ${{ steps.scan.outputs.highest-severity }}
@@ -73,6 +88,9 @@ runs:
         BW_SARIF: ${{ inputs.sarif-file }}
         BW_NO_ENRICH: ${{ inputs.no-enrich }}
         BW_ALLOW_PRIVATE: ${{ inputs.allow-private }}
+        BW_BASELINE: ${{ inputs.baseline-file }}
+        BW_FAIL_ON_NEW: ${{ inputs.fail-on-new }}
+        BW_SUPPRESSIONS: ${{ inputs.suppressions-file }}
         BW_WORKSPACE: ${{ github.workspace }}
         BW_AI_FIXES: ${{ inputs.ai-fix-suggestions }}
         BW_AI_MODEL: ${{ inputs.ai-model }}
@@ -85,25 +103,32 @@ runs:
               --sarif "/workspace/$BW_SARIF" --json "/workspace/bulwark-results.json")
         if [ "$BW_NO_ENRICH" = "true" ]; then ARGS+=(--no-enrich); fi
         if [ "$BW_ALLOW_PRIVATE" = "true" ]; then ARGS+=(--allow-private); fi
+        if [ -n "$BW_BASELINE" ]; then ARGS+=(--baseline "/workspace/$BW_BASELINE"); fi
+        if [ "$BW_FAIL_ON_NEW" = "true" ]; then ARGS+=(--fail-on-new); fi
+        # The CLI's cwd is inside the container, so its .bulwark.yml
+        # auto-discovery can't see the workspace — pass the path explicitly.
+        if [ -n "$BW_SUPPRESSIONS" ] && [ -f "$BW_WORKSPACE/$BW_SUPPRESSIONS" ]; then
+          ARGS+=(--suppressions "/workspace/$BW_SUPPRESSIONS")
+        fi
 
-        # AI fix suggestions: off unless explicitly requested. The summary is
-        # written to a fresh directory outside the checkout, so nothing in the
-        # repository under test (a planted file or symlink) can stand in for it.
+        # Summaries are written to a fresh directory outside the checkout, so
+        # nothing in the repository under test (a planted file or symlink) can
+        # stand in for them. AI fix suggestions stay off unless requested.
         DOCKER_ARGS=()
-        SUMMARY_DIR=""
-        if [ "$BW_AI_FIXES" = "true" ]; then
-          SUMMARY_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/bulwark-summary.XXXXXX")" || SUMMARY_DIR=""
-          if [ -n "$SUMMARY_DIR" ]; then
+        SUMMARY_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/bulwark-summary.XXXXXX")" || SUMMARY_DIR=""
+        if [ -n "$SUMMARY_DIR" ]; then
+          DOCKER_ARGS+=(-v "$SUMMARY_DIR:/bulwark-summary")
+          ARGS+=(--markdown /bulwark-summary/verdict.md)
+          if [ "$BW_AI_FIXES" = "true" ]; then
             ARGS+=(--ai-fixes --summary-md /bulwark-summary/summary.md)
-            DOCKER_ARGS+=(-v "$SUMMARY_DIR:/bulwark-summary"
-                          -e ANTHROPIC_API_KEY -e BULWARK_AI_ENABLED=true)
+            DOCKER_ARGS+=(-e ANTHROPIC_API_KEY -e BULWARK_AI_ENABLED=true)
             if [ -n "$BW_AI_MODEL" ]; then
               export BULWARK_LLM_MODEL="$BW_AI_MODEL"
               DOCKER_ARGS+=(-e BULWARK_LLM_MODEL)
             fi
-          else
-            echo "::warning::Bulwark: could not prepare the summary directory; skipping AI fix suggestions."
           fi
+        else
+          echo "::warning::Bulwark: could not prepare the summary directory; the job summary is skipped."
         fi
 
         # The step shell runs with `set -e`: capture the scanner's exit code
@@ -119,21 +144,26 @@ runs:
         set -e
         echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
 
-        # Append the summary the CLI rendered. Scanner and model text in it is
-        # confined to code spans and fenced blocks by the CLI, so it cannot
+        # Append the summaries the CLI rendered: the scan verdict, then the AI
+        # suggestions when they were asked for. Scanner and model text in them
+        # is confined to code spans and fenced blocks by the CLI, so it cannot
         # mention users, embed images or links, or inject HTML. Best effort:
         # a missing or unreadable summary never affects the gate.
-        if [ -n "$SUMMARY_DIR" ] && [ -f "$SUMMARY_DIR/summary.md" ] && [ ! -L "$SUMMARY_DIR/summary.md" ]; then
-          head -c 300000 "$SUMMARY_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
-        fi
+        for NAME in verdict.md summary.md; do
+          if [ -n "$SUMMARY_DIR" ] && [ -f "$SUMMARY_DIR/$NAME" ] && [ ! -L "$SUMMARY_DIR/$NAME" ]; then
+            head -c 300000 "$SUMMARY_DIR/$NAME" >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+        done
 
         # Parse summary for outputs (non-fatal if jq/file missing)
         RESULTS="$BW_WORKSPACE/bulwark-results.json"
         if [ -f "$RESULTS" ]; then
           COUNT=$(jq '.summary.total' "$RESULTS" 2>/dev/null || echo 0)
           HIGHEST=$(jq -r '.summary.highest_severity' "$RESULTS" 2>/dev/null || echo "INFO")
+          NEW=$(jq -r '.summary.new // empty' "$RESULTS" 2>/dev/null || echo "")
           echo "findings-count=$COUNT" >> "$GITHUB_OUTPUT"
           echo "highest-severity=$HIGHEST" >> "$GITHUB_OUTPUT"
+          echo "new-findings-count=$NEW" >> "$GITHUB_OUTPUT"
         fi
       continue-on-error: true
 

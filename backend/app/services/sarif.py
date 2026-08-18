@@ -227,7 +227,7 @@ def to_sarif(result: dict, *, version: str | None = None) -> str:
         if n:
             fingerprint = hashlib.sha256(f"{fingerprint}|{n}".encode()).hexdigest()[:32]
 
-        sarif_results.append({
+        entry = {
             "ruleId": rule_id,
             "level": level,
             "message": {"text": message[:2000]},
@@ -256,7 +256,22 @@ def to_sarif(result: dict, *, version: str | None = None) -> str:
                 "references": [r for r in (f.get("references") or []) if r][:50],
                 "target": target,
             },
-        })
+        }
+        # Bulwark's own stable identity, so GitHub deduplicates alerts across
+        # scans by what the finding IS rather than by message text.
+        if f.get("fingerprint"):
+            entry["partialFingerprints"]["bulwarkFingerprint/v1"] = f["fingerprint"]
+        # Baseline diff status (--baseline runs only)
+        if f.get("status"):
+            entry["properties"]["baseline_status"] = f["status"]
+        # A .bulwark.yml suppression renders as a dismissed alert, not an
+        # open one — visible with its justification, never gate-failing.
+        if f.get("suppressed"):
+            entry["suppressions"] = [{
+                "kind": "external",
+                "justification": f.get("suppressed_reason", ""),
+            }]
+        sarif_results.append(entry)
 
     # A rule shared by different findings must not wear the first one's title.
     for rule_id, titles in rule_titles.items():
