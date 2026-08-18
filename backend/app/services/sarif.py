@@ -242,6 +242,8 @@ def to_sarif(result: dict, *, version: str | None = None) -> str:
                 "title": title[:512],
                 "severity": severity,
                 "source": f.get("source"),
+                "sources": f.get("sources", [f.get("source")] if f.get("source") else []),
+                "corroborated": f.get("corroborated", False),
                 "cve_id": f.get("cve_id"),
                 "cwe_id": f.get("cwe_id"),
                 "owasp_category": f.get("owasp_category"),
@@ -255,6 +257,10 @@ def to_sarif(result: dict, *, version: str | None = None) -> str:
                 "remediation": (f.get("remediation") or "")[:4000] or None,
                 "references": [r for r in (f.get("references") or []) if r][:50],
                 "target": target,
+                # Present only when reconciliation changed the severity, so the
+                # calibration is auditable rather than silent.
+                "severity_original": f.get("severity_original"),
+                "severity_rationale": f.get("severity_rationale"),
             },
         }
         # Bulwark's own stable identity, so GitHub deduplicates alerts across
