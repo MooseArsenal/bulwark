@@ -12,6 +12,8 @@ Dynamic application security testing (DAST) built to run as a CI/CD pipeline gat
 
 ![The Bulwark platform dashboard: security-posture overview with average risk score, risk-score trend, finding severity breakdown, recent scans and critical findings](docs/screenshots/dashboard.png)
 
+![Bulwark scanning a running API from its OpenAPI spec, catching a broken-auth and BOLA flaw and failing the CI gate](docs/demo/demo.gif)
+
 ---
 
 ## 30-second start
