@@ -156,7 +156,7 @@ reproduce.
 ## Running the full platform
 
 ```bash
-cp .env.example .env     # set the passwords and your Clerk keys (see below)
+cp .env.example .env     # set the two passwords (see below); no external accounts required
 docker compose up --build
 # dashboard -> http://localhost:3001
 # API docs  -> http://localhost:8000/docs
@@ -166,6 +166,17 @@ There are no default passwords. Compose stops with a message until
 `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are set in `.env`; generate each with
 `openssl rand -hex 24` and paste the same value into the matching
 `BULWARK_DATABASE_URL` / `BULWARK_REDIS_URL` / `BULWARK_CELERY_*` URLs.
+
+On first start it creates an admin and prints a one-time password in the
+backend logs:
+
+```bash
+docker compose logs backend | grep -A1 bootstrap.admin_created
+```
+
+Sign in at http://localhost:3001 with `admin@bulwark.local` and that password;
+you'll be prompted to set your own. That's the whole setup — no Clerk account,
+no third-party service.
 
 **Ports.** API `8000`, dashboard `3001`. Compose publishes both, and Postgres,
 Redis and Flower, on `127.0.0.1` only. To reach the API and dashboard from
@@ -202,20 +213,26 @@ disables fetching altogether. Maintainers refresh the snapshot with
 
 ## Authentication
 
-Bulwark authenticates API requests with signed JWTs, verified against a
-**configured** issuer — a token's own issuer claim never decides which keys to
-trust.
+Pick the mode that fits your deployment with `BULWARK_AUTH_MODE` (users are always
+authenticated with signed JWTs verified against a **configured** issuer — a
+token's own issuer claim never decides which keys to trust):
 
-- **Clerk** (default): set `CLERK_PUBLISHABLE_KEY`; the trusted issuer is
-  derived from it, or set `CLERK_ISSUER` to override.
-- **Self-hosted OIDC**: set `BULWARK_OIDC_ISSUER` (and `BULWARK_OIDC_CLIENT_ID`) to use your
-  own provider — Keycloak, Authentik, Authelia, or any OIDC-compliant IdP.
-  With `BULWARK_OIDC_AUTO_PROVISION=true`, a user is created on first valid login; the
-  first user into the default organisation becomes its admin.
+- **`local`** (default): built-in email/password. Zero external dependencies —
+  a first-run admin is created automatically (see above). Best for getting
+  started and for self-hosting.
+- **`oidc`**: your own provider — Keycloak, Authentik, Authelia, or any
+  OIDC-compliant IdP. Set `BULWARK_OIDC_ISSUER` (and `BULWARK_OIDC_CLIENT_ID`); with
+  `BULWARK_OIDC_AUTO_PROVISION=true` a user is created on first valid login, the first
+  into the default organisation becoming its admin. Best for teams with SSO.
+- **`clerk`**: Clerk-hosted auth — set the `CLERK_*` keys. Best for a managed
+  hosted deployment.
 
-Bulwark stores no passwords: sign-in is always delegated to Clerk or your OIDC
-provider, and self-registration is whatever that provider allows (OIDC
-auto-provisioning is off by default).
+Keep `NEXT_PUBLIC_AUTH_MODE` in sync with `BULWARK_AUTH_MODE` so the sign-in UI matches.
+
+In `oidc` and `clerk` mode Bulwark stores no passwords: sign-in is delegated to
+the provider, and self-registration is whatever that provider allows (OIDC
+auto-provisioning is off by default). In `local` mode passwords are stored only
+as bcrypt hashes, and there is no self-registration.
 
 ## Exports and Siege Tower
 

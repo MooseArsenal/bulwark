@@ -3,6 +3,7 @@ import localFont from 'next/font/local'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Providers } from '@/components/providers'
 import { Toaster } from 'sonner'
+import { isClerk } from '@/lib/authMode'
 import './globals.css'
 
 /* Fonts are bundled with the app (src/fonts, SIL OFL): no request to Google
@@ -60,31 +61,33 @@ const clerkAppearance = {
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <ClerkProvider appearance={clerkAppearance}>
-      {/* data-theme is set on <html> by /theme.js before React hydrates,
-          hence suppressHydrationWarning. */}
-      <html
-        lang="en"
-        className={`${plexSans.variable} ${fraunces.variable} ${plexMono.variable}`}
-        suppressHydrationWarning
-      >
-        <head>
-          {/* Blocking on purpose: applies the stored light/dark choice before
-              first paint. A static same-origin file, not an inline script, so
-              a strict Content-Security-Policy stays possible. */}
-          {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-          <script src="/theme.js" />
-        </head>
-        <body className="min-h-screen antialiased" suppressHydrationWarning>
-          {/* Coordinate-grid backdrop */}
-          <div className="map-bg" aria-hidden="true" />
-          <Providers>
-            {children}
-            <Toaster position="bottom-right" richColors />
-          </Providers>
-        </body>
-      </html>
-    </ClerkProvider>
+  // data-theme is set on <html> by /theme.js before React hydrates, hence
+  // suppressHydrationWarning.
+  const tree = (
+    <html
+      lang="en"
+      className={`${plexSans.variable} ${fraunces.variable} ${plexMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Blocking on purpose: applies the stored light/dark choice before
+            first paint. A static same-origin file, not an inline script, so
+            a strict Content-Security-Policy stays possible. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/theme.js" />
+      </head>
+      <body className="min-h-screen antialiased" suppressHydrationWarning>
+        {/* Coordinate-grid backdrop */}
+        <div className="map-bg" aria-hidden="true" />
+        <Providers>
+          {children}
+          <Toaster position="bottom-right" richColors />
+        </Providers>
+      </body>
+    </html>
   )
+
+  // Only mount ClerkProvider when Clerk is the active mode — it requires a
+  // publishable key and would throw otherwise.
+  return isClerk ? <ClerkProvider appearance={clerkAppearance}>{tree}</ClerkProvider> : tree
 }
