@@ -9,6 +9,8 @@ Dynamic application security testing (DAST) built to run as a CI/CD pipeline gat
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![SARIF](https://img.shields.io/badge/output-SARIF%202.1.0-blue)]()
 
+![The Bulwark platform dashboard: security-posture overview with average risk score, risk-score trend, finding severity breakdown, recent scans and critical findings](docs/screenshots/dashboard.png)
+
 ---
 
 ## 30-second start
@@ -59,6 +61,27 @@ A lean, standalone scanner for pipelines and local use. No external dependencies
 The same engine wrapped in a multi-tenant web application: a FastAPI backend, Next.js dashboard, PostgreSQL, and Celery workers. It adds scan history, live progress, scheduled scans, trend dashboards, threat-intel feed syncing (MITRE ATT&CK + AlienVault OTX), PDF reporting, and team/RBAC features. Run it with `docker compose up`.
 
 The CLI can optionally report results to a platform instance (`--report-to <token>`), but never requires one.
+
+---
+
+## The platform in pictures
+
+A completed scan lands on a results page: risk score, severity breakdown, and every finding with its CVSS, CISA KEV flag, OWASP category, source scanner and remediation.
+
+![A completed scan of acme.example.com: risk score 83, severity counts, and the full findings list with CVSS, CISA KEV, OWASP tags and remediation](docs/screenshots/scan-detail.png)
+
+The same findings drive the analysis views — a filterable findings backlog, the Cyber Kill Chain phase mapping, the OWASP Top 10 classification, and control mappings across four compliance frameworks.
+
+| | |
+|---|---|
+| ![Findings backlog with severity, status and CISA KEV filters](docs/screenshots/findings.png) | ![Cyber Kill Chain: findings mapped to the Lockheed Martin 7 phases with a per-phase chart](docs/screenshots/killchain.png) |
+| ![OWASP Top 10 assessment with a category radar and findings-by-category chart](docs/screenshots/owasp.png) | ![Compliance: findings mapped to PCI-DSS, ISO 27001, NIST CSF and CIS controls](docs/screenshots/compliance.png) |
+
+Launching a scan is a target and a profile — from a fast headers-only PR gate to a full deep scan.
+
+![Launch new scan: a target field and scan-profile cards (full, port, SSL/TLS, headers, DNS, Nikto, Nuclei, exposure, OSINT)](docs/screenshots/new-scan.png)
+
+> Screenshots show Bulwark in demo mode with illustrative sample findings.
 
 ---
 
