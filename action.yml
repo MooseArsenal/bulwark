@@ -33,6 +33,18 @@ inputs:
     description: 'Allow localhost / private-network targets (needed to scan an app started inside the CI job)'
     required: false
     default: 'false'
+  ai-fix-suggestions:
+    description: 'Opt-in: add AI-generated fix suggestions to the job summary. Sends redacted finding text to the Anthropic API. Advisory only - never changes findings, SARIF, or the gate result. Requires anthropic-api-key.'
+    required: false
+    default: 'false'
+  anthropic-api-key:
+    description: 'Anthropic API key, used only when ai-fix-suggestions is true. Pass it from a secret.'
+    required: false
+    default: ''
+  ai-model:
+    description: 'Model for AI fix suggestions (default: the CLI default, claude-opus-5-5)'
+    required: false
+    default: ''
 
 outputs:
   findings-count:
@@ -62,11 +74,37 @@ runs:
         BW_NO_ENRICH: ${{ inputs.no-enrich }}
         BW_ALLOW_PRIVATE: ${{ inputs.allow-private }}
         BW_WORKSPACE: ${{ github.workspace }}
+        BW_AI_FIXES: ${{ inputs.ai-fix-suggestions }}
+        BW_AI_MODEL: ${{ inputs.ai-model }}
+        # Held in this step's environment only. It reaches the scanner
+        # container solely when AI suggestions are switched on, and then by
+        # name (-e ANTHROPIC_API_KEY), never as text on a command line.
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
       run: |
         ARGS=(scan "$BW_TARGET" --profile "$BW_PROFILE" --fail-on "$BW_FAIL_ON"
               --sarif "/workspace/$BW_SARIF" --json "/workspace/bulwark-results.json")
         if [ "$BW_NO_ENRICH" = "true" ]; then ARGS+=(--no-enrich); fi
         if [ "$BW_ALLOW_PRIVATE" = "true" ]; then ARGS+=(--allow-private); fi
+
+        # AI fix suggestions: off unless explicitly requested. The summary is
+        # written to a fresh directory outside the checkout, so nothing in the
+        # repository under test (a planted file or symlink) can stand in for it.
+        DOCKER_ARGS=()
+        SUMMARY_DIR=""
+        if [ "$BW_AI_FIXES" = "true" ]; then
+          SUMMARY_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/bulwark-summary.XXXXXX")" || SUMMARY_DIR=""
+          if [ -n "$SUMMARY_DIR" ]; then
+            ARGS+=(--ai-fixes --summary-md /bulwark-summary/summary.md)
+            DOCKER_ARGS+=(-v "$SUMMARY_DIR:/bulwark-summary"
+                          -e ANTHROPIC_API_KEY -e BULWARK_AI_ENABLED=true)
+            if [ -n "$BW_AI_MODEL" ]; then
+              export BULWARK_LLM_MODEL="$BW_AI_MODEL"
+              DOCKER_ARGS+=(-e BULWARK_LLM_MODEL)
+            fi
+          else
+            echo "::warning::Bulwark: could not prepare the summary directory; skipping AI fix suggestions."
+          fi
+        fi
 
         # The step shell runs with `set -e`: capture the scanner's exit code
         # explicitly, or a non-zero exit would abort the script before it is
@@ -74,11 +112,20 @@ runs:
         set +e
         docker run --rm --network host \
           -v "$BW_WORKSPACE:/workspace" \
+          "${DOCKER_ARGS[@]}" \
           ghcr.io/moose11b/bulwark-cli:latest \
           "${ARGS[@]}"
         CODE=$?
         set -e
         echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+
+        # Append the summary the CLI rendered. Scanner and model text in it is
+        # confined to code spans and fenced blocks by the CLI, so it cannot
+        # mention users, embed images or links, or inject HTML. Best effort:
+        # a missing or unreadable summary never affects the gate.
+        if [ -n "$SUMMARY_DIR" ] && [ -f "$SUMMARY_DIR/summary.md" ] && [ ! -L "$SUMMARY_DIR/summary.md" ]; then
+          head -c 300000 "$SUMMARY_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+        fi
 
         # Parse summary for outputs (non-fatal if jq/file missing)
         RESULTS="$BW_WORKSPACE/bulwark-results.json"

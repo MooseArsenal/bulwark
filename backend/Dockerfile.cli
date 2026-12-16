@@ -39,7 +39,8 @@ RUN pip install --no-cache-dir \
     beautifulsoup4==4.12.3 \
     structlog==24.4.0 \
     pydantic==2.10.1 \
-    pydantic-settings==2.6.1
+    pydantic-settings==2.6.1 \
+    anthropic==2.22.0
 
 # Copy only the app package (engine, scanners, analysis, cli)
 COPY app/ ./app/

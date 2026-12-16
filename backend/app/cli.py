@@ -10,6 +10,7 @@ Examples:
     bulwark scan example.com --profile full --fail-on high
     bulwark scan example.com --sarif results.sarif --json results.json
     bulwark scan example.com --report-to $BULWARK_TOKEN   # send to hosted backend
+    bulwark scan example.com --ai-fixes --summary-md summary.md   # opt-in AI advice
 
 Exit codes:
     0  scan completed, no findings at/above --fail-on threshold
@@ -114,6 +115,63 @@ async def _send_to_backend(result: dict, token: str, api_url: str):
         print(_c(f"  ! Could not reach backend: {e}", "33"))
 
 
+async def _ai_fix_suggestions(result: dict) -> tuple[dict | None, str | None]:
+    """Opt-in AI fix suggestions for a finished scan. Returns (annotation, notice).
+
+    Advisory only, and isolated from the scan: it runs after every scanner has
+    finished, reads the findings without changing them, and any failure here
+    becomes a one-line notice. It can never alter the findings, the SARIF, or
+    the gate's exit code.
+    """
+    try:
+        from app.services.ai import features
+        from app.services.ai.client import AIAssistError, ai_configured
+
+        if not ai_configured():
+            return None, ("AI assist not configured: set ANTHROPIC_API_KEY and "
+                          "BULWARK_AI_ENABLED=true to use --ai-fixes.")
+
+        # Copies carrying a positional id, so the scanner's own finding dicts
+        # are left exactly as the scanners produced them.
+        candidates = [
+            {**f, "id": f"finding-{i}"}
+            for i, f in enumerate(result.get("findings") or [], start=1)
+            if (f.get("severity") or "INFO").upper() in ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+        ]
+        if not candidates:
+            return None, "No findings at LOW severity or above to suggest fixes for."
+        try:
+            annotation, usage, _stats = await features.suggest_fixes(candidates)
+        except AIAssistError as exc:
+            return None, f"AI assist unavailable ({exc.reason}). Scan results are unaffected."
+        annotation["finding_ids_refer_to"] = "1-based position in findings[]"
+        annotation["usage"] = {
+            "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens,
+        }
+        return annotation, None
+    except Exception as exc:  # never let advice break a security gate
+        return None, f"AI assist unavailable ({type(exc).__name__}). Scan results are unaffected."
+
+
+def _print_ai_fixes(annotation: dict, result: dict):
+    """Print suggestions to the terminal, visibly marked as AI advice.
+
+    Every line of model text is prefixed, so nothing the model wrote can start
+    a line — which is where CI runners look for workflow commands.
+    """
+    findings = result.get("findings") or []
+    print()
+    print(_c("  AI fix suggestions (AI-generated advice — verify before applying)", "1;35"))
+    for s in (annotation.get("result") or {}).get("suggestions") or []:
+        try:
+            title = findings[int(str(s.get("finding_id", "")).rsplit("-", 1)[-1]) - 1].get("title", "")
+        except (ValueError, IndexError):
+            title = ""
+        print(f"  | [{' '.join(str(title).split())[:80]}]")
+        for line in str(s.get("summary") or "").splitlines():
+            print(f"  |   {line}")
+
+
 async def _run_scan(args) -> int:
     from app.services.standalone_engine import StandaloneScanEngine, meets_threshold
 
@@ -142,7 +200,29 @@ async def _run_scan(args) -> int:
     if not quiet:
         sys.stderr.write("\r" + " " * 70 + "\r")
 
+    # ── Optional AI advice (opt-in; off unless --ai-fixes) ───────
+    ai_fixes, ai_notice = None, None
+    if args.ai_fixes:
+        ai_fixes, ai_notice = await _ai_fix_suggestions(result)
+        # Kept under its own key, apart from `findings` and `summary`.
+        result["ai_assist"] = {"fix_suggestions": ai_fixes, "notice": ai_notice}
+        if ai_notice:
+            print(_c(f"  ! {ai_notice}", "33"), file=sys.stderr)
+
     # ── Outputs ──────────────────────────────────────────────────
+    # Markdown summary (the GitHub Action appends this to the job summary).
+    # Scanner and model text are both untrusted and are emitted only inside
+    # code spans / fenced blocks — see services/ai/markdown.py.
+    if args.summary_md:
+        try:
+            from app.services.ai.markdown import render_job_summary
+            with open(args.summary_md, "w", encoding="utf-8") as fh:
+                fh.write(render_job_summary(result, ai_fixes, ai_notice))
+            if not quiet:
+                print(_c(f"  ✓ Summary written to {args.summary_md}", "32"))
+        except Exception as e:
+            print(_c(f"  ! Could not write summary: {e}", "33"), file=sys.stderr)
+
     # JSON
     if args.json:
         payload = json.dumps(result, indent=2)
@@ -169,6 +249,8 @@ async def _run_scan(args) -> int:
     # Human table (unless purely machine output)
     if not quiet and args.json != "-" and args.sarif != "-":
         _print_table(result)
+        if ai_fixes:
+            _print_ai_fixes(ai_fixes, result)
 
     # Optional backend reporting (paid-tier seam)
     if args.report_to:
@@ -214,6 +296,12 @@ def main(argv=None):
                       help="Allow scanning internal/loopback/private addresses. "
                            "ONLY for trusted local or CI scans you are authorised to run. "
                            "Disables SSRF protection — never use against untrusted input.")
+    scan.add_argument("--summary-md", metavar="FILE",
+                      help="Write a Markdown summary to FILE (used for the CI job summary)")
+    scan.add_argument("--ai-fixes", action="store_true",
+                      help="Opt-in: add AI-generated fix suggestions (advisory; never changes "
+                           "findings or the exit code). Sends redacted finding text to "
+                           "Anthropic. Requires ANTHROPIC_API_KEY and BULWARK_AI_ENABLED=true.")
     scan.add_argument("--quiet", action="store_true",
                       help="Suppress progress and table output")
     scan.add_argument("--report-to", metavar="TOKEN", default=os.environ.get("BULWARK_TOKEN"),
