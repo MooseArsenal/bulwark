@@ -21,6 +21,7 @@ settings = get_settings()
 RATE_LIMITS = {
     "scan_launch": (10, 60),     # 10 scan launches per minute
     "auth":        (20, 60),     # 20 auth calls per minute
+    "ai":          (10, 60),     # 10 AI assist calls per minute (plus a daily per-org quota)
     "write":       (60, 60),     # 60 writes per minute
     "default":     (120, 60),    # 120 reads per minute
 }
@@ -33,6 +34,8 @@ def _bucket_for(request: Request) -> str:
         return "scan_launch"
     if path.startswith("/api/assets") and path.endswith("/scan"):
         return "scan_launch"
+    if path.startswith("/api/ai") and method == "POST":
+        return "ai"
     if path.startswith("/api/auth") or path.startswith("/api/webhooks"):
         return "auth"
     if method in ("POST", "PUT", "PATCH", "DELETE"):
