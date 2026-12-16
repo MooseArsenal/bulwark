@@ -50,7 +50,7 @@ Findings appear in your **Security → Code scanning** tab automatically. The bu
 ### CLI (any pipeline, or local)
 
 ```bash
-docker run --rm --network host ghcr.io/moose11b/bulwark-cli:latest \
+docker run --rm --network host ghcr.io/moosearsenal/bulwark-cli:latest \
   scan http://localhost:3000 --fail-on high --sarif results.sarif
 ```
 

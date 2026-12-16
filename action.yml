@@ -113,7 +113,7 @@ runs:
         docker run --rm --network host \
           -v "$BW_WORKSPACE:/workspace" \
           "${DOCKER_ARGS[@]}" \
-          ghcr.io/moose11b/bulwark-cli:latest \
+          ghcr.io/moosearsenal/bulwark-cli:latest \
           "${ARGS[@]}"
         CODE=$?
         set -e

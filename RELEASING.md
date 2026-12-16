@@ -26,7 +26,7 @@ git push origin v1.0.0
 
 The `release.yml` workflow then automatically:
 - builds the lean CLI image for amd64 + arm64
-- pushes it to `ghcr.io/moose11b/bulwark-cli` tagged `v1.0.0`, `v1`, and `latest`
+- pushes it to `ghcr.io/moosearsenal/bulwark-cli` tagged `v1.0.0`, `v1`, and `latest`
 - force-moves the `v1` git tag so `uses: moose11b/bulwark@v1` resolves here
 - creates a GitHub Release with auto-generated notes
 
@@ -45,6 +45,6 @@ and consumers opt in by changing their `uses:` line.
 
 ```bash
 # Pull and smoke-test the published image
-docker run --rm ghcr.io/moose11b/bulwark-cli:latest --version
-docker run --rm ghcr.io/moose11b/bulwark-cli:latest scan example.com --profile headers --fail-on never
+docker run --rm ghcr.io/moosearsenal/bulwark-cli:latest --version
+docker run --rm ghcr.io/moosearsenal/bulwark-cli:latest scan example.com --profile headers --fail-on never
 ```
