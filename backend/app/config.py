@@ -92,6 +92,22 @@ class Settings(BaseSettings):
     # scanner) without turning a scan into a load test.
     scan_stage_concurrency: int = 4
 
+    # ── AI assist (optional, OFF by default) ────────────────────
+    # LLM-backed advisory features: finding triage, fix suggestions, scan-diff
+    # narrative, auth-config helper. Nothing is sent to Anthropic unless BOTH
+    # an API key is set AND BULWARK_AI_ENABLED is true. AI output is advice
+    # stored alongside findings; it never alters a scanner result.
+    anthropic_api_key: str = ""
+    bulwark_ai_enabled: bool = False
+    bulwark_llm_model: str = "claude-opus-5-5"
+    # AI calls each organisation may make per UTC day (all features combined).
+    bulwark_ai_daily_quota: int = 50
+    # Hard ceiling on one request to the API, in seconds.
+    bulwark_ai_timeout_seconds: float = 90.0
+    # Bounds on what is sent: findings per request, evidence bytes per finding.
+    bulwark_ai_max_findings: int = 60
+    bulwark_ai_max_evidence_bytes: int = 1500
+
     # ── Scan limits per plan ────────────────────────────────────
     starter_scan_limit: int = 25
     pro_scan_limit: int = 250
@@ -127,6 +143,11 @@ class Settings(BaseSettings):
                 except Exception:
                     return None
         return None
+
+    @property
+    def ai_assist_available(self) -> bool:
+        """True only when AI assist is both enabled and has a key to use."""
+        return bool(self.bulwark_ai_enabled and self.anthropic_api_key.strip())
 
     @property
     def oidc_enabled(self) -> bool:
