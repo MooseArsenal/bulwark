@@ -20,7 +20,10 @@ def _serialize(c: AlertConfig) -> dict:
         "id": c.id,
         "name": c.name,
         "channel": c.channel,
-        "webhook_url": c.webhook_url,
+        # A Slack webhook URL is a secret (anyone holding it can post to the
+        # channel), so it is write-only: show just enough to recognise it.
+        "webhook_url": (f"https://hooks.slack.com/…{c.webhook_url[-4:]}"
+                        if c.webhook_url else None),
         "email_to": c.email_to,
         "min_severity": c.min_severity.value if c.min_severity else None,
         "on_new_scan": c.on_new_scan,
@@ -61,8 +64,18 @@ async def create_alert(
     user: User = Depends(require_admin),
     org: Organisation = Depends(get_current_org),
 ):
+    if body.channel not in ("slack", "email"):
+        raise HTTPException(status_code=400, detail="channel must be 'slack' or 'email'")
     if body.channel == "slack" and not body.webhook_url:
         raise HTTPException(status_code=400, detail="webhook_url required for Slack channel")
+    from app.services.alerting import is_slack_webhook
+    if body.webhook_url and not is_slack_webhook(body.webhook_url):
+        # The worker POSTs to this URL from inside the hosting network; an
+        # arbitrary URL would be a server-side request forgery primitive.
+        raise HTTPException(
+            status_code=400,
+            detail="webhook_url must be a Slack incoming webhook (https://hooks.slack.com/...)",
+        )
     if body.channel == "email" and not body.email_to:
         raise HTTPException(status_code=400, detail="email_to required for email channel")
 

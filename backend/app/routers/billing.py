@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from app.database import get_db
 from app.config import get_settings
-from app.core.auth import get_current_user, get_current_org
+from app.core.auth import get_current_user, get_current_org, require_admin
 from app.models import Organisation, User, PlanTier
 
 logger = structlog.get_logger()
@@ -78,9 +78,15 @@ class CheckoutBody(BaseModel):
 async def create_checkout(
     body: CheckoutBody,
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_admin),
     org: Organisation = Depends(get_current_org),
 ):
+    # Return URLs must point back at this app, or the checkout flow becomes an
+    # open redirect that lends our Stripe page to a phishing site.
+    origins = tuple(o.rstrip("/") + "/" for o in settings.allowed_origins.split(",") if o.strip())
+    for url in (body.success_url, body.cancel_url):
+        if not any((url.rstrip("/") + "/").startswith(o) for o in origins):
+            raise HTTPException(status_code=400, detail="Return URL must be on this application")
     try:
         session = stripe.checkout.Session.create(
             customer=org.stripe_customer_id or None,
@@ -104,7 +110,7 @@ async def create_checkout(
 @router.post("/portal")
 async def create_portal(
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_admin),
     org: Organisation = Depends(get_current_org),
 ):
     if not org.stripe_customer_id:

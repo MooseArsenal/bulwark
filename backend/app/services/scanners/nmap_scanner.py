@@ -49,9 +49,9 @@ KILLCHAIN_MAP = {
 class NmapScanner:
     """Async wrapper around python-nmap for port scanning."""
 
-    async def scan(self, target: str, progress_cb=None) -> list[dict]:
+    async def scan(self, target: str, progress_cb=None, pinned_ip: str | None = None) -> list[dict]:
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, self._run_nmap, target, progress_cb)
+        return await loop.run_in_executor(None, self._run_nmap, target, progress_cb, pinned_ip)
 
     def _unavailable(self, target: str, reason: str) -> list[dict]:
         return fallback(
@@ -61,7 +61,7 @@ class NmapScanner:
             lambda: self._demo_results(target),
         )
 
-    def _run_nmap(self, target: str, progress_cb=None) -> list[dict]:
+    def _run_nmap(self, target: str, progress_cb=None, pinned_ip: str | None = None) -> list[dict]:
         findings = []
 
         # PortScanner() raises when the nmap binary is not on PATH. Keep it
@@ -77,8 +77,11 @@ class NmapScanner:
             progress_cb(10, "Running Nmap port scan...")
 
         try:
+            # Scan the IP that passed validation. Handing nmap the hostname
+            # lets it re-resolve, and a rebinding DNS server could then point
+            # it at an internal address.
             nm.scan(
-                hosts=target,
+                hosts=pinned_ip or target,
                 arguments="-sV -sC --open -T4 --top-ports 1000 --script=banner",
                 timeout=300,
             )

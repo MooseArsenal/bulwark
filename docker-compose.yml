@@ -10,7 +10,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # local only — never publish the database
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bulwark}"]
       interval: 5s
@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
     command: redis-server --requirepass ${REDIS_PASSWORD:-changeme}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"   # local only — Redis is the task broker
     volumes:
       - redis_data:/data
     healthcheck:
@@ -84,7 +84,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "5555:5555"
+      - "127.0.0.1:5555:5555"   # local only — Flower has no login
     depends_on:
       - worker
     command: celery -A app.workers.celery_app flower --port=5555

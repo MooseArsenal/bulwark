@@ -41,10 +41,20 @@ def _bucket_for(request: Request) -> str:
 
 
 def _client_ip(request: Request) -> str:
-    # Respect X-Forwarded-For when behind a trusted proxy (first hop)
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        return xff.split(",")[0].strip()
+    # X-Forwarded-For is client-controlled unless a proxy we run rewrites it,
+    # so it is ignored by default (otherwise rotating the header defeats every
+    # limit). Behind N trusted proxies set TRUSTED_PROXY_COUNT=N: the client
+    # address is then the Nth entry from the right — the one our own outermost
+    # proxy appended.
+    import os
+    try:
+        hops = int(os.environ.get("TRUSTED_PROXY_COUNT", "0"))
+    except ValueError:
+        hops = 0
+    if hops > 0:
+        parts = [p.strip() for p in (request.headers.get("x-forwarded-for") or "").split(",") if p.strip()]
+        if len(parts) >= hops:
+            return parts[-hops]
     return request.client.host if request.client else "unknown"
 
 

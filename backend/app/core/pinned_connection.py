@@ -81,7 +81,11 @@ def pinned_async_client(hostname: str, pinned_ip: str | None,
 
     if usable_pin or credential:
         return httpx.AsyncClient(
-            transport=_PinnedTransport(hostname, usable_pin, credential),
+            # A public pin means the target went through public-only validation,
+            # so hold every other hop (redirects) to the same standard. Local/CI
+            # scans of private targets have no public pin and are left alone.
+            transport=_PinnedTransport(hostname, usable_pin, credential,
+                                       guard_foreign=usable_pin is not None),
             **default_kwargs,
         )
 
@@ -105,11 +109,34 @@ class _PinnedTransport(httpx.AsyncHTTPTransport):
     """
 
     def __init__(self, hostname: str, pinned_ip: str | None = None,
-                 credential: ScanCredential | None = None, **kwargs):
+                 credential: ScanCredential | None = None,
+                 guard_foreign: bool = False, **kwargs):
         super().__init__(**kwargs)
         self._hostname = hostname
         self._pinned_ip = pinned_ip
         self._credential = credential
+        self._guard_foreign = guard_foreign
+
+    @staticmethod
+    async def _resolve_public(host: str) -> str | None:
+        """Return one IP for `host` if every address it resolves to is public,
+        else None. An IP literal is checked as-is."""
+        import asyncio
+        import socket
+        try:
+            ipaddress.ip_address(host)
+            return host if _ip_is_public(host) else None
+        except ValueError:
+            pass
+        try:
+            infos = await asyncio.get_running_loop().getaddrinfo(
+                host, None, type=socket.SOCK_STREAM)
+        except (socket.gaierror, OSError):
+            return None
+        ips = sorted({info[4][0] for info in infos})
+        if not ips or not all(_ip_is_public(ip) for ip in ips):
+            return None
+        return ips[0]
 
     def _is_target(self, host: str | None) -> bool:
         # The pinned IP counts as the target: once the first request has been
@@ -130,10 +157,23 @@ class _PinnedTransport(httpx.AsyncHTTPTransport):
                     request.headers["Host"] = url.host
                 request.extensions.setdefault("sni_hostname", self._hostname)
                 request.url = url.copy_with(host=self._pinned_ip)
-        elif self._credential:
-            # Left the target — most likely a redirect. Remove the credential
-            # rather than trusting the client not to forward it.
-            request.headers.pop(self._credential.header_name, None)
+        else:
+            if self._credential:
+                # Left the target — most likely a redirect. Remove the credential
+                # rather than trusting the client not to forward it.
+                request.headers.pop(self._credential.header_name, None)
+            if self._guard_foreign and url.host:
+                # The scanned site controls its redirects. Without this check
+                # it could bounce the scanner to an internal address (cloud
+                # metadata, the database, another container) — SSRF. Resolve
+                # once, require a public address, and connect to that exact IP.
+                safe_ip = await self._resolve_public(url.host)
+                if safe_ip is None:
+                    raise httpx.ConnectError(
+                        "Blocked: redirect to a non-public address", request=request)
+                if safe_ip != url.host:
+                    request.extensions.setdefault("sni_hostname", url.host)
+                    request.url = url.copy_with(host=safe_ip)
 
         return await super().handle_async_request(request)
 
