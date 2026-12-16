@@ -95,7 +95,12 @@ RUN pip install --no-cache-dir \
 RUN pip install --no-cache-dir \
     pytest==8.3.4 \
     pytest-asyncio==0.24.0 \
-    anyio==4.6.2.post1
+    anyio==4.6.2.post1 \
+    aiosqlite==0.22.1
+
+# Optional AI assist (off unless ANTHROPIC_API_KEY and BULWARK_AI_ENABLED are set).
+RUN pip install --no-cache-dir \
+    anthropic==2.22.0
 
 COPY . .
 
