@@ -40,6 +40,7 @@ jobs:
         uses: moose11b/bulwark@v1
         with:
           target: http://localhost:3000
+          allow-private: true   # the app under test runs on the runner itself
           fail-on: high
           profile: web
 ```

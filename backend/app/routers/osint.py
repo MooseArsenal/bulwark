@@ -1,7 +1,8 @@
 import asyncio
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.auth import get_current_user
+from app.core.auth import require_analyst
+from app.core.target_validation import TargetValidationError, validate_target_pinned
 from app.models import User
 from app.services.osint.scanners import (
     CRTScanner,
@@ -22,9 +23,15 @@ async def health():
 @router.get("/{target}/full")
 async def osint_full(
     target: str,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_analyst),
 ):
     """Run all passive OSINT sources against a target in parallel."""
+    # Same gate as scans: the lookup resolves the name server-side, so an
+    # unvalidated target would let callers probe internal hostnames.
+    try:
+        target = validate_target_pinned(target).host
+    except TargetValidationError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     results = await asyncio.gather(
         WhoisScanner().scan(target),
         CRTScanner().scan(target),

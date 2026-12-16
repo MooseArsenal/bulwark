@@ -105,7 +105,7 @@ async def get_asset(
     # Get recent scans for this asset
     scans_result = await db.execute(
         select(Scan)
-        .where(Scan.asset_id == asset_id)
+        .where(Scan.asset_id == asset_id, Scan.org_id == org.id)
         .order_by(desc(Scan.created_at))
         .limit(10)
     )
@@ -181,6 +181,12 @@ async def launch_asset_scan(
     asset = result.scalar_one_or_none()
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
+
+    if org.scan_count_month >= org.scan_limit:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Monthly scan limit ({org.scan_limit}) reached. Upgrade your plan.",
+        )
 
     from app.models import Scan, ScanType, ScanStatus
     from app.workers.tasks import run_scan

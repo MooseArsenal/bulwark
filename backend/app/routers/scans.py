@@ -81,6 +81,25 @@ async def create_scan(
         await db.commit()
         raise HTTPException(status_code=400, detail=str(e))
 
+    # An asset-linked scan runs with that asset's stored credential, so the
+    # asset must belong to this org AND the scan must be aimed at the asset's
+    # own target — otherwise the credential could be sent to any host.
+    if body.asset_id:
+        asset = (await db.execute(
+            select(Asset).where(Asset.id == body.asset_id, Asset.org_id == org.id)
+        )).scalar_one_or_none()
+        if not asset:
+            raise HTTPException(status_code=404, detail="Asset not found")
+        try:
+            asset_target = validate_target_pinned(asset.target, resolve=False)
+        except TargetValidationError:
+            raise HTTPException(status_code=400, detail="Asset target is no longer valid")
+        if (asset_target.host.lower(), asset_target.port) != (validated.host.lower(), validated.port):
+            raise HTTPException(
+                status_code=400,
+                detail="Scan target does not match the asset's target.",
+            )
+
     scan = Scan(
         org_id=org.id,
         asset_id=body.asset_id,

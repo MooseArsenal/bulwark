@@ -29,6 +29,10 @@ inputs:
     description: 'Skip NVD/EPSS/KEV CVE enrichment (faster)'
     required: false
     default: 'false'
+  allow-private:
+    description: 'Allow localhost / private-network targets (needed to scan an app started inside the CI job)'
+    required: false
+    default: 'false'
 
 outputs:
   findings-count:
@@ -39,33 +43,48 @@ outputs:
     value: ${{ steps.scan.outputs.highest-severity }}
   gate-passed:
     description: 'Whether the gate passed (true/false)'
-    value: ${{ steps.scan.outputs.gate-passed }}
+    value: ${{ steps.gate.outputs.gate-passed }}
 
 runs:
   using: 'composite'
   steps:
+    # Inputs reach the scripts as environment variables, never by ${{ }}
+    # interpolation into the script text — an input that carries PR-controlled
+    # text (a preview URL, a branch name) must not be able to inject shell.
     - name: Run Bulwark scan
       id: scan
       shell: bash
+      env:
+        BW_TARGET: ${{ inputs.target }}
+        BW_PROFILE: ${{ inputs.profile }}
+        BW_FAIL_ON: ${{ inputs.fail-on }}
+        BW_SARIF: ${{ inputs.sarif-file }}
+        BW_NO_ENRICH: ${{ inputs.no-enrich }}
+        BW_ALLOW_PRIVATE: ${{ inputs.allow-private }}
+        BW_WORKSPACE: ${{ github.workspace }}
       run: |
-        ENRICH_FLAG=""
-        if [ "${{ inputs.no-enrich }}" = "true" ]; then ENRICH_FLAG="--no-enrich"; fi
+        ARGS=(scan "$BW_TARGET" --profile "$BW_PROFILE" --fail-on "$BW_FAIL_ON"
+              --sarif "/workspace/$BW_SARIF" --json "/workspace/bulwark-results.json")
+        if [ "$BW_NO_ENRICH" = "true" ]; then ARGS+=(--no-enrich); fi
+        if [ "$BW_ALLOW_PRIVATE" = "true" ]; then ARGS+=(--allow-private); fi
 
+        # The step shell runs with `set -e`: capture the scanner's exit code
+        # explicitly, or a non-zero exit would abort the script before it is
+        # recorded and the gate below would see nothing to fail on.
+        set +e
         docker run --rm --network host \
-          -v "${{ github.workspace }}:/workspace" \
+          -v "$BW_WORKSPACE:/workspace" \
           ghcr.io/moose11b/bulwark-cli:latest \
-          scan "${{ inputs.target }}" \
-          --profile "${{ inputs.profile }}" \
-          --fail-on "${{ inputs.fail-on }}" \
-          --sarif "/workspace/${{ inputs.sarif-file }}" \
-          --json "/workspace/bulwark-results.json" \
-          $ENRICH_FLAG
-        echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+          "${ARGS[@]}"
+        CODE=$?
+        set -e
+        echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
 
         # Parse summary for outputs (non-fatal if jq/file missing)
-        if [ -f "${{ github.workspace }}/bulwark-results.json" ]; then
-          COUNT=$(jq '.summary.total' "${{ github.workspace }}/bulwark-results.json" 2>/dev/null || echo 0)
-          HIGHEST=$(jq -r '.summary.highest_severity' "${{ github.workspace }}/bulwark-results.json" 2>/dev/null || echo "INFO")
+        RESULTS="$BW_WORKSPACE/bulwark-results.json"
+        if [ -f "$RESULTS" ]; then
+          COUNT=$(jq '.summary.total' "$RESULTS" 2>/dev/null || echo 0)
+          HIGHEST=$(jq -r '.summary.highest_severity' "$RESULTS" 2>/dev/null || echo "INFO")
           echo "findings-count=$COUNT" >> "$GITHUB_OUTPUT"
           echo "highest-severity=$HIGHEST" >> "$GITHUB_OUTPUT"
         fi
@@ -78,17 +97,27 @@ runs:
         sarif_file: ${{ inputs.sarif-file }}
       continue-on-error: true
 
+    # Fail closed: the gate passes ONLY on an explicit exit code 0. A missing
+    # code (the scan step crashed, the image could not be pulled) or any other
+    # value fails the build — a security gate must never pass by accident.
     - name: Enforce gate
+      id: gate
       shell: bash
+      env:
+        BW_EXIT_CODE: ${{ steps.scan.outputs.exit_code }}
+        BW_FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        if [ "${{ steps.scan.outputs.exit_code }}" = "1" ]; then
-          echo "::error::Bulwark gate failed — findings at or above '${{ inputs.fail-on }}' severity."
-          echo "gate-passed=false" >> "$GITHUB_OUTPUT"
-          exit 1
-        elif [ "${{ steps.scan.outputs.exit_code }}" = "2" ]; then
-          echo "::error::Bulwark scan errored."
-          exit 1
-        else
+        if [ "$BW_EXIT_CODE" = "0" ]; then
           echo "Bulwark gate passed."
           echo "gate-passed=true" >> "$GITHUB_OUTPUT"
+          exit 0
         fi
+        echo "gate-passed=false" >> "$GITHUB_OUTPUT"
+        if [ "$BW_EXIT_CODE" = "1" ]; then
+          echo "::error::Bulwark gate failed — findings at or above '$BW_FAIL_ON' severity."
+        elif [ -z "$BW_EXIT_CODE" ]; then
+          echo "::error::Bulwark scan did not report a result — failing the gate."
+        else
+          echo "::error::Bulwark scan errored (exit code $BW_EXIT_CODE) — failing the gate."
+        fi
+        exit 1

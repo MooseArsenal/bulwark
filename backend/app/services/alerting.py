@@ -1,7 +1,6 @@
 import asyncio
 import aiosmtplib
 from email.message import EmailMessage
-from slack_sdk.web.async_client import AsyncWebhookClient
 import httpx
 import structlog
 from sqlalchemy import select
@@ -73,6 +72,18 @@ async def dispatch_alerts(org_id: str, scan_id: str, finding_ids: list[str]):
     logger.info("alerts.dispatched", org_id=org_id, scan_id=scan_id, configs=len(configs))
 
 
+def is_slack_webhook(url: str) -> bool:
+    """Only Slack's own webhook hosts are accepted as alert destinations, so
+    the alert sender can't be aimed at internal services."""
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return False
+    return (parts.scheme == "https" and parts.username is None and parts.port in (None, 443)
+            and (parts.hostname or "").lower() in ("hooks.slack.com", "hooks.slack-gov.com"))
+
+
 async def _send_slack(webhook_url: str, scan: "Scan", findings: list["Finding"]):
     blocks = [
         {
@@ -111,7 +122,10 @@ async def _send_slack(webhook_url: str, scan: "Scan", findings: list["Finding"])
             "text": {"type": "mrkdwn", "text": f"_... and {len(findings) - 5} more findings_"},
         })
 
-    async with httpx.AsyncClient(timeout=10) as client:
+    if not is_slack_webhook(webhook_url):
+        logger.warning("alert.slack_skipped", reason="not a Slack webhook URL")
+        return
+    async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
         await client.post(webhook_url, json={"blocks": blocks})
 
     logger.info("alert.slack_sent", target=scan.target, findings=len(findings))

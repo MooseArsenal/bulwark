@@ -207,12 +207,31 @@ async def _load_credential(db, scan: Scan):
     from sqlalchemy import select
     from app.core.pinned_connection import ScanCredential
     from app.core.secrets import decrypt_secret
-    from app.models import AssetCredential, AuthType
+    from app.core.target_validation import TargetValidationError, validate_target_pinned
+    from app.models import Asset, AssetCredential, AuthType
 
     record = (await db.execute(
-        select(AssetCredential).where(AssetCredential.asset_id == scan.asset_id)
+        select(AssetCredential).where(
+            AssetCredential.asset_id == scan.asset_id,
+            AssetCredential.org_id == scan.org_id,
+        )
     )).scalar_one_or_none()
     if not record:
+        return None
+
+    # Defence in depth (the API enforces this at scan creation too): never
+    # release a credential to a scan whose target isn't the asset's own host.
+    asset = (await db.execute(
+        select(Asset).where(Asset.id == scan.asset_id, Asset.org_id == scan.org_id)
+    )).scalar_one_or_none()
+    try:
+        a = validate_target_pinned(asset.target, resolve=False) if asset else None
+        s = validate_target_pinned(scan.target, resolve=False)
+    except TargetValidationError:
+        a = None
+    if not a or (a.host.lower(), a.port) != (s.host.lower(), s.port):
+        logger.warning("scan.credential_withheld", scan_id=scan.id,
+                       reason="scan target does not match asset target")
         return None
 
     secret = decrypt_secret(record.secret_encrypted)
@@ -243,7 +262,7 @@ def _build_stages(scan_type, target, pinned_ip, port, credential=None) -> list[_
     candidates = [
         (ScanType.NMAP, _Stage(
             "Port scan", 420,
-            lambda cb: NmapScanner().scan(target, cb),
+            lambda cb: NmapScanner().scan(target, cb, pinned_ip=pinned_ip),
         )),
         (ScanType.SSL, _Stage(
             "SSL/TLS analysis", 120,

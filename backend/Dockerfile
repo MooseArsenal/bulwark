@@ -41,7 +41,7 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 RUN pip install --no-cache-dir \
     fastapi==0.115.5 \
     uvicorn[standard]==0.32.1 \
-    python-multipart==0.0.12
+    python-multipart==0.0.20
 
 RUN pip install --no-cache-dir \
     sqlalchemy[asyncio]==2.0.36 \
@@ -61,13 +61,13 @@ RUN pip install --no-cache-dir \
     flower==2.0.1
 
 RUN pip install --no-cache-dir \
-    python-jose[cryptography]==3.3.0 \
+    python-jose[cryptography]==3.4.0 \
     passlib[bcrypt]==1.7.4 \
     svix==1.36.0
 
 RUN pip install --no-cache-dir \
     httpx==0.28.0 \
-    requests==2.32.3 \
+    requests==2.32.4 \
     beautifulsoup4==4.12.3 \
     dnspython==2.7.0 \
     python-nmap==0.7.1
@@ -77,7 +77,7 @@ RUN pip install --no-cache-dir \
 
 RUN pip install --no-cache-dir \
     weasyprint==62.3 \
-    jinja2==3.1.4
+    jinja2==3.1.6
 
 RUN pip install --no-cache-dir \
     slack-sdk==3.33.4 \
