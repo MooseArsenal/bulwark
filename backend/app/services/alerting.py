@@ -1,7 +1,6 @@
 import asyncio
 import aiosmtplib
 from email.message import EmailMessage
-from slack_sdk.web.async_client import AsyncWebhookClient
 import httpx
 import structlog
 from sqlalchemy import select
