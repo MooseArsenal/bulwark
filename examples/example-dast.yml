@@ -31,3 +31,8 @@ jobs:
           allow-private: true   # the app under test runs on the runner itself
           profile: web
           fail-on: high
+          # Optional, off by default: AI-generated fix suggestions in the job
+          # summary. Sends redacted finding text to Anthropic; never changes
+          # the findings or the gate result. See README-cli.md.
+          # ai-fix-suggestions: true
+          # anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -155,6 +155,53 @@ trust.
   With `OIDC_AUTO_PROVISION=true`, a user is created on first valid login; the
   first user into the default organisation becomes its admin.
 
+## AI assist (optional, off by default)
+
+Bulwark can use Claude to help you read scan results. It is **advisory**: the
+scanner's findings and severities are the source of truth, AI output is stored
+separately as an annotation labelled `ai_generated`, and nothing it says can
+delete, hide, re-status or re-score a finding.
+
+| Feature | Endpoint | What it does |
+|---|---|---|
+| Finding triage | `POST /api/ai/scans/{scan_id}/triage` (`GET` to re-read) | Groups duplicate findings by root cause, flags likely false positives with a reason and a confidence, adds a plain-language impact note per group |
+| Fix suggestions | `POST /api/ai/findings/{finding_id}/fix` (`GET` to re-read) | A concise remediation with a code/config example for the detected stack |
+| Scan-diff narrative | `POST /api/ai/scans/{scan_id}/diff-narrative` | Prose about what is new, fixed and still open versus an earlier scan of the same asset. The diff itself is computed by Bulwark and returned alongside |
+| Auth helper | `POST /api/ai/auth-helper` | From a description of your login flow, proposes a scan credential config to review. Stores nothing, starts no scan, and never sees or returns a secret |
+| Status | `GET /api/ai/status` | Whether AI assist is enabled and how much of today's quota is left |
+
+**Enabling.** Set both `ANTHROPIC_API_KEY` and `BULWARK_AI_ENABLED=true`
+(see `.env.example`). With either missing, these endpoints return
+`503 AI assist is not configured` and no request leaves the server.
+**Disabling** is setting `BULWARK_AI_ENABLED=false`; stored annotations remain
+readable and can be dropped by emptying the `ai_annotations` table.
+
+**What is sent to Anthropic.** Only when you call one of the endpoints above,
+and only for the scan or finding you name: finding titles, severities, scanner
+names, CVE/CWE/OWASP ids, and size-capped excerpts of the description,
+evidence and scanner remediation (cuts are marked `[truncated N bytes]`). For
+the auth helper: your description and a skeleton of the pasted form (tag and
+field names only — field values are discarded). Before anything is sent it is
+redacted: `Cookie`, `Authorization` and other credential headers, cookie
+values, bearer/JWT/API-key/cloud-token shapes, `password=`-style assignments,
+private keys and long opaque strings are replaced with `[REDACTED]`.
+**Never sent:** stored scan credentials (these features do not read them), raw
+scanner output, finding notes and assignees, user or organisation identifiers,
+or internal database ids.
+
+**Safeguards.** Scan output is attacker-controlled — a scanned site can plant
+text aimed at the model — so it is passed as delimited data, the model is given
+no tools, and its answer must fit a strict schema whose finding references are
+checked against the scan (unknown ones are dropped). Calls require the
+`analyst` role, are scoped to your organisation, are limited to
+`BULWARK_AI_DAILY_QUOTA` per organisation per day (default 50), and each one
+writes an audit-log entry with the feature and token usage but no content.
+Clients must render AI output as plain text, never as HTML or Markdown.
+
+Redaction is pattern-based and cannot be guaranteed to catch every secret a
+scanned application might echo. If your scan evidence may contain data you
+would not send to a third party, leave AI assist off.
+
 ## Upgrading
 
 Schema changes are managed by Alembic and applied automatically on startup.

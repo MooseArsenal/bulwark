@@ -289,6 +289,38 @@ class AssetCredential(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class AIAnnotation(Base):
+    """AI-generated advice attached to a scan or a finding.
+
+    Stored in its own table on purpose: an annotation sits BESIDE the scanner's
+    findings and can never overwrite one. No code path that creates a row here
+    writes to `findings` — the deterministic scanner result stays the source
+    of truth, and removing every row in this table loses nothing but advice.
+
+    `payload` is model output: untrusted data. It is stored as JSON, returned
+    as JSON, and must never be rendered as HTML or applied automatically.
+    """
+    __tablename__ = "ai_annotations"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_uuid)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"), index=True)
+    scan_id: Mapped[str] = mapped_column(
+        ForeignKey("scans.id", ondelete="CASCADE"), index=True
+    )
+    # Set for per-finding annotations (fix suggestions); null for scan-level.
+    finding_id: Mapped[str | None] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )
+    # triage | fix | diff
+    feature: Mapped[str] = mapped_column(String(32), index=True)
+    model: Mapped[str] = mapped_column(String(128))
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+
+
 class FindingComment(Base):
     __tablename__ = "finding_comments"
 

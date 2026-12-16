@@ -79,6 +79,7 @@ from app.routers import (
     auth, scans, findings, assets, owasp,
     killchain, osint, compliance, reports,
     schedules, alerts, billing, webhooks, admin, threatintel, credentials,
+    ai,
 )
 
 app.include_router(auth.router,       prefix="/api/auth",       tags=["Auth"])
@@ -97,6 +98,10 @@ app.include_router(webhooks.router,   prefix="/api/webhooks",   tags=["Webhooks"
 app.include_router(admin.router,      prefix="/api/admin",      tags=["Admin"])
 app.include_router(threatintel.router, prefix="/api/threat-intel", tags=["Threat Intel"])
 app.include_router(credentials.router, prefix="/api/credentials", tags=["Scan Credentials"])
+# Optional and off by default: every endpoint answers 503 until the operator
+# sets ANTHROPIC_API_KEY and BULWARK_AI_ENABLED. Importing it does not import
+# the anthropic SDK.
+app.include_router(ai.router,         prefix="/api/ai",         tags=["AI Assist"])
 
 
 @app.get("/health", tags=["Health"])

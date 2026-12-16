@@ -67,6 +67,44 @@ docker run --rm --network host ghcr.io/moose11b/bulwark-cli:latest \
 | `upload-sarif` | Upload to GitHub Security tab | `true` |
 | `no-enrich` | Skip CVE enrichment (faster, offline) | `false` |
 | `allow-private` | Permit scanning internal/loopback addresses — **trusted local/CI only** | `false` |
+| `ai-fix-suggestions` | Opt-in: add AI-generated fix suggestions to the job summary (see below) | `false` |
+| `anthropic-api-key` | Anthropic API key, used only when `ai-fix-suggestions` is `true` | *(empty)* |
+| `ai-model` | Model for AI fix suggestions | `claude-opus-5-5` |
+
+### AI fix suggestions (optional, off by default)
+
+With `ai-fix-suggestions: true`, Bulwark asks Claude for a short remediation
+and a code/config example for each finding at LOW severity or above and writes
+them to the job summary, marked as AI-generated advice.
+
+```yaml
+- uses: moose11b/bulwark@v1
+  with:
+    target: http://localhost:3000
+    ai-fix-suggestions: true
+    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+From the CLI: `bulwark scan <target> --ai-fixes --summary-md summary.md`, with
+`ANTHROPIC_API_KEY` and `BULWARK_AI_ENABLED=true` in the environment. The
+suggestions are also added to `--json` output under `ai_assist`.
+
+- **It never changes the result.** Findings, SARIF, exit code and the gate are
+  decided before the model is called and are identical with the option on or
+  off. If the API is unreachable the scan still completes and the summary says
+  AI assist was unavailable.
+- **What is sent to Anthropic:** finding titles, severities, scanner names,
+  CVE/CWE ids and capped excerpts of description and evidence, after cookies,
+  `Authorization` headers, tokens, API keys and other secret-shaped text are
+  replaced with `[REDACTED]`. Redaction is pattern-based, not a guarantee.
+- **Untrusted input.** A scanned application can plant text aimed at the
+  model. The model is given no tools and a strict output schema, and everything
+  it (or the scanner) wrote is placed in the summary inside code blocks, so it
+  cannot mention users, embed images or links, or inject HTML.
+- **To disable:** leave `ai-fix-suggestions` at its default, or drop
+  `--ai-fixes`. Without it no request is made even if a key is present.
+- On pull requests from forks GitHub does not expose secrets, so the key is
+  empty and the step reports "AI assist not configured" without failing.
 
 ### Scan profiles
 

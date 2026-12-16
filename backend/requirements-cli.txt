@@ -6,3 +6,5 @@ beautifulsoup4==4.12.3
 structlog==24.4.0
 pydantic==2.10.1
 pydantic-settings==2.6.1
+# Optional: only imported when --ai-fixes is used.
+anthropic==2.22.0
