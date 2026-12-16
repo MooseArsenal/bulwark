@@ -31,7 +31,7 @@ Findings show up in your repo's **Security → Code scanning** tab. The build fa
 Or run it anywhere with Docker:
 
 ```bash
-docker run --rm --network host ghcr.io/moose11b/bulwark-cli:latest \
+docker run --rm --network host ghcr.io/moosearsenal/bulwark-cli:latest \
   scan http://localhost:3000 --fail-on high --sarif results.sarif
 ```
 
@@ -56,7 +56,7 @@ Pipeline security tooling skews two ways: heavyweight SAST/SCA scanners, or DAST
 Bulwark has two faces that share one scan engine:
 
 ### 1. The CLI / GitHub Action  *(free, open source - start here)*
-A lean, standalone scanner for pipelines and local use. No external dependencies — the scan engine runs, classifies findings, and emits SARIF/JSON with nothing but the container. This is what the Action and `ghcr.io/moose11b/bulwark-cli` ship.
+A lean, standalone scanner for pipelines and local use. No external dependencies — the scan engine runs, classifies findings, and emits SARIF/JSON with nothing but the container. This is what the Action and `ghcr.io/moosearsenal/bulwark-cli` ship.
 
 ### 2. The Bulwark Platform  *(self-hostable full stack)*
 The same engine wrapped in a multi-tenant web application: a FastAPI backend, Next.js dashboard, PostgreSQL, and Celery workers. It adds scan history, live progress, scheduled scans, trend dashboards, threat-intel feed syncing (MITRE ATT&CK + AlienVault OTX), PDF reporting, and team/RBAC features. Run it with `docker compose up`.

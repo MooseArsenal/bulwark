@@ -50,9 +50,9 @@ jobs:
           push: true
           platforms: linux/amd64,linux/arm64
           tags: |
-            ghcr.io/moose11b/bulwark-cli:latest
-            ghcr.io/moose11b/bulwark-cli:${{ steps.vars.outputs.tag }}
-            ghcr.io/moose11b/bulwark-cli:${{ steps.vars.outputs.major }}
+            ghcr.io/moosearsenal/bulwark-cli:latest
+            ghcr.io/moosearsenal/bulwark-cli:${{ steps.vars.outputs.tag }}
+            ghcr.io/moosearsenal/bulwark-cli:${{ steps.vars.outputs.major }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
@@ -79,9 +79,9 @@ jobs:
 
             ### Container image
             ```
-            ghcr.io/moose11b/bulwark-cli:${{ steps.vars.outputs.tag }}
-            ghcr.io/moose11b/bulwark-cli:${{ steps.vars.outputs.major }}
-            ghcr.io/moose11b/bulwark-cli:latest
+            ghcr.io/moosearsenal/bulwark-cli:${{ steps.vars.outputs.tag }}
+            ghcr.io/moosearsenal/bulwark-cli:${{ steps.vars.outputs.major }}
+            ghcr.io/moosearsenal/bulwark-cli:latest
             ```
 
             ### GitHub Action
