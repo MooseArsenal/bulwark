@@ -9,7 +9,11 @@ import pytest
 from app import cli
 
 REPO = Path(__file__).resolve().parents[2]
-ACTION = (REPO / "action.yml").read_text(encoding="utf-8")
+_ACTION_PATH = REPO / "action.yml"
+# The backend image used for CI's backend tests holds only backend/, so the
+# Action file is absent there; those checks run wherever the full repo is.
+ACTION = _ACTION_PATH.read_text(encoding="utf-8") if _ACTION_PATH.is_file() else ""
+needs_action = pytest.mark.skipif(not ACTION, reason="action.yml not present in this environment")
 
 SCAN_RESULT = {
     "target": "app.example.com", "pinned_ip": "203.0.113.10", "profile": "web",
@@ -157,11 +161,13 @@ def _input_default(name: str) -> str:
     return m.group(1)
 
 
+@needs_action
 def test_action_ai_input_is_off_by_default():
     assert _input_default("ai-fix-suggestions") == "false"
     assert _input_default("anthropic-api-key") == ""
 
 
+@needs_action
 def test_no_expression_is_interpolated_into_a_script():
     blocks = _run_blocks(ACTION)
     assert len(blocks) == 2
@@ -169,6 +175,7 @@ def test_no_expression_is_interpolated_into_a_script():
         assert "${{" not in block, "expression interpolated into a run: script"
 
 
+@needs_action
 def test_action_passes_the_key_only_when_opted_in_and_never_on_argv():
     script = _run_blocks(ACTION)[0]
     gate = script.index('if [ "$BW_AI_FIXES" = "true" ]; then')
@@ -181,6 +188,7 @@ def test_action_passes_the_key_only_when_opted_in_and_never_on_argv():
         assert re.search(rf"^\s+[A-Z_]+: \$\{{\{{ inputs\.{name} \}}\}}$", ACTION, re.M), name
 
 
+@needs_action
 def test_action_summary_comes_from_outside_the_checkout_and_cannot_fail_the_gate():
     script = _run_blocks(ACTION)[0]
     assert 'mktemp -d "${RUNNER_TEMP:-/tmp}/bulwark-summary.XXXXXX"' in script
