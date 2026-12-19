@@ -1,0 +1,12 @@
+# OPTIONAL: the Siege Tower planning engine, used by /api/siege/* and
+# /api/scans/{id}/siege/plans. Not in requirements.txt on purpose: without it
+# Bulwark runs normally and those endpoints answer 503.
+#
+#   pip install -r requirements-siege.txt
+#   (Docker: build the backend image with --build-arg BULWARK_INSTALL_SIEGE=true)
+#
+# Pinned to a commit of the public repository, not a branch. The engine package
+# (siege_tower) has no dependencies, makes no network request and starts no
+# process; it plans and documents only. To move the pin, change the hash below
+# after reviewing the diff between the two commits.
+siege-tower @ https://github.com/MooseArsenal/SiegeTower/archive/bc0be784e726136038422ccfee132237b99d516c.zip
