@@ -1,3 +1,9 @@
+# Bulwark platform (development compose).
+#
+# Ports: API 8000, dashboard 3001 — both published on loopback only unless
+# BULWARK_BIND_ADDRESS says otherwise. Postgres, Redis and Flower are always
+# loopback-only. There are no default passwords: compose stops with a message
+# until POSTGRES_PASSWORD and REDIS_PASSWORD are set in .env.
 name: bulwark
 services:
   postgres:
@@ -6,7 +12,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-bulwark}
       POSTGRES_USER: ${POSTGRES_USER:-bulwark}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
@@ -20,13 +26,17 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: redis-server --requirepass ${REDIS_PASSWORD:-changeme}
+    command: redis-server --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env (see .env.example)}
+    environment:
+      # Read by redis-cli in the healthcheck, so the check authenticates
+      # without putting the password on a command line.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env (see .env.example)}
     ports:
       - "127.0.0.1:6379:6379"   # local only — Redis is the task broker
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -38,7 +48,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "8000:8000"
+      - "${BULWARK_BIND_ADDRESS:-127.0.0.1}:8000:8000"   # API
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,7 +106,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "3001:3000"
+      - "${BULWARK_BIND_ADDRESS:-127.0.0.1}:3001:3000"   # dashboard on host port 3001
     depends_on:
       - backend
     volumes:

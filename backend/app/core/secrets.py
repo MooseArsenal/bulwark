@@ -13,7 +13,7 @@ credentials at all. A scanner that quietly stores customer session cookies in
 cleartext would be worse than one that declines the feature.
 
 Key management:
-  - CREDENTIAL_ENCRYPTION_KEY holds a urlsafe-base64 32-byte Fernet key.
+  - BULWARK_CREDENTIAL_ENCRYPTION_KEY holds a urlsafe-base64 32-byte Fernet key.
   - Generate one with:  python -c "from cryptography.fernet import Fernet;
     print(Fernet.generate_key().decode())"
   - Rotating the key makes existing stored credentials undecryptable; they
@@ -44,7 +44,7 @@ def _cipher() -> Fernet:
     key = (get_settings().credential_encryption_key or "").strip()
     if not key:
         raise CredentialEncryptionUnavailable(
-            "CREDENTIAL_ENCRYPTION_KEY is not set. Scan credentials cannot be "
+            "BULWARK_CREDENTIAL_ENCRYPTION_KEY is not set. Scan credentials cannot be "
             "stored without it. Generate a key with: python -c \"from "
             "cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
         )
@@ -52,7 +52,7 @@ def _cipher() -> Fernet:
         return Fernet(key.encode("utf-8"))
     except Exception as exc:
         raise CredentialEncryptionUnavailable(
-            f"CREDENTIAL_ENCRYPTION_KEY is not a valid Fernet key: {exc}"
+            f"BULWARK_CREDENTIAL_ENCRYPTION_KEY is not a valid Fernet key: {exc}"
         ) from exc
 
 
@@ -84,6 +84,6 @@ def decrypt_secret(token: str) -> str:
         # Deliberately no ciphertext or key material in the message.
         raise CredentialDecryptionError(
             "Stored credential could not be decrypted. This usually means "
-            "CREDENTIAL_ENCRYPTION_KEY changed since it was saved; re-enter "
+            "BULWARK_CREDENTIAL_ENCRYPTION_KEY changed since it was saved; re-enter "
             "the credential."
         ) from exc

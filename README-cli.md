@@ -37,7 +37,7 @@ jobs:
       # ... start your app, e.g. docker compose up -d ...
 
       - name: Bulwark DAST gate
-        uses: moose11b/bulwark@v1
+        uses: MooseArsenal/bulwark@v2
         with:
           target: http://localhost:3000
           allow-private: true   # the app under test runs on the runner itself
@@ -78,7 +78,7 @@ and a code/config example for each finding at LOW severity or above and writes
 them to the job summary, marked as AI-generated advice.
 
 ```yaml
-- uses: moose11b/bulwark@v1
+- uses: MooseArsenal/bulwark@v2
   with:
     target: http://localhost:3000
     ai-fix-suggestions: true
