@@ -27,10 +27,10 @@ jobs:
         image: redis:7-alpine
         ports: ["6379:6379"]
     env:
-      DATABASE_URL: postgresql+asyncpg://bulwark:bulwark@localhost:5432/bulwark
-      REDIS_URL: redis://localhost:6379/0
-      CELERY_BROKER_URL: redis://localhost:6379/1
-      CELERY_RESULT_BACKEND: redis://localhost:6379/2
+      BULWARK_DATABASE_URL: postgresql+asyncpg://bulwark:bulwark@localhost:5432/bulwark
+      BULWARK_REDIS_URL: redis://localhost:6379/0
+      BULWARK_CELERY_BROKER_URL: redis://localhost:6379/1
+      BULWARK_CELERY_RESULT_BACKEND: redis://localhost:6379/2
     steps:
       - uses: actions/checkout@v5
 
@@ -47,20 +47,101 @@ jobs:
           export CLERK_WEBHOOK_SECRET="whsec_$(openssl rand -base64 24)"
           # Ephemeral key so the credential-encryption tests actually run;
           # without one they skip, and a fail-closed path would go untested.
-          export CREDENTIAL_ENCRYPTION_KEY="$(openssl rand -base64 32 | tr '+/' '-_')"
+          export BULWARK_CREDENTIAL_ENCRYPTION_KEY="$(openssl rand -base64 32 | tr '+/' '-_')"
           docker run --rm --network host \
-            -e DATABASE_URL -e REDIS_URL \
-            -e CELERY_BROKER_URL -e CELERY_RESULT_BACKEND \
-            -e CLERK_WEBHOOK_SECRET -e CREDENTIAL_ENCRYPTION_KEY \
+            -e BULWARK_DATABASE_URL -e BULWARK_REDIS_URL \
+            -e BULWARK_CELERY_BROKER_URL -e BULWARK_CELERY_RESULT_BACKEND \
+            -e CLERK_WEBHOOK_SECRET -e BULWARK_CREDENTIAL_ENCRYPTION_KEY \
             bulwark-backend:test \
             sh -c "alembic upgrade head && pytest"
 
       - name: Verify migrations match the models (no undeclared drift)
         run: |
           docker run --rm --network host \
-            -e DATABASE_URL -e REDIS_URL \
+            -e BULWARK_DATABASE_URL -e BULWARK_REDIS_URL \
             bulwark-backend:test \
             alembic check
+
+  # The database-free unit tests (backend/tests_unit): no Postgres, Redis or
+  # Docker. They also run inside backend-tests above; this job runs them
+  # directly on the runner, with the optional Siege Tower engine installed so
+  # the adapter tests exercise the real engine instead of skipping.
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-siege.txt
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt aiosqlite==0.22.1
+          pip install -r requirements-siege.txt
+
+      - name: Run unit tests
+        working-directory: backend
+        run: |
+          python -c "import siege_tower; print('siege_tower', siege_tower.__version__)"
+          pytest tests_unit
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          # npm ci needs a lockfile; fall back to a plain install until one
+          # is committed.
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps --no-audit --no-fund
+          else
+            npm install --legacy-peer-deps --no-audit --no-fund
+          fi
+
+      - name: Stub build-time environment
+        run: |
+          # Clerk validates the SHAPE of its keys at build time. These are
+          # generated per run and belong to no Clerk instance: the publishable
+          # key encodes a made-up host, the secret key is random. Generated
+          # rather than written here so no key-shaped literal sits in the repo.
+          PK="pk_test_$(printf 'ci.example.clerk.accounts.dev$' | base64 | tr -d '=\n')"
+          echo "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$PK" >> "$GITHUB_ENV"
+          echo "CLERK_SECRET_KEY=sk_test_$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+
+      - name: Lint
+        run: |
+          # `next lint` prompts interactively when no ESLint config exists.
+          if ls .eslintrc* eslint.config.* >/dev/null 2>&1; then
+            npm run lint
+          else
+            echo "No ESLint configuration in frontend/; skipping lint."
+          fi
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
 
   build-and-smoke-test:
     runs-on: ubuntu-latest

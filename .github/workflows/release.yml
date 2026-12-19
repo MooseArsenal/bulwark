@@ -1,9 +1,9 @@
 # Builds the lean Bulwark CLI image and publishes it to GitHub Container
-# Registry, then moves the major-version tag (v1) so `uses: moose11b/bulwark@v1`
-# always resolves to the latest v1.x release.
+# Registry, then moves the major-version tag (v2) so `uses: MooseArsenal/bulwark@v2`
+# always resolves to the latest v2.x release.
 #
 # Trigger: push a semver tag, e.g.
-#   git tag v1.0.0 && git push origin v1.0.0
+#   git tag v2.1.2 && git push origin v2.1.2
 name: Release
 
 on:
@@ -59,7 +59,7 @@ jobs:
             BULWARK_VERSION=${{ steps.vars.outputs.version }}
 
       - name: Move major-version Action tag
-        # So `uses: moose11b/bulwark@v1` always points at the newest v1.x
+        # So `uses: MooseArsenal/bulwark@v2` always points at the newest v2.x
         run: |
           MAJOR="${{ steps.vars.outputs.major }}"
           git config user.name  "github-actions[bot]"
@@ -86,10 +86,10 @@ jobs:
 
             ### GitHub Action
             ```yaml
-            - uses: moose11b/bulwark@${{ steps.vars.outputs.major }}
+            - uses: MooseArsenal/bulwark@${{ steps.vars.outputs.major }}
               with:
                 target: http://localhost:3000
                 fail-on: high
             ```
 
-            See the [README](https://github.com/moose11b/bulwark#readme) for full usage.
+            See the [README](https://github.com/MooseArsenal/bulwark#readme) for full usage.
