@@ -22,19 +22,19 @@ REPORTS_DIR  = Path("/app/reports")
 SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "PASS"]
 
 RISK_COLOR_MAP = [
-    (75, "#DC2626"),   # critical — red
-    (50, "#EA580C"),   # high — orange
-    (25, "#CA8A04"),   # medium — amber
-    (0,  "#16A34A"),   # low — green
+    (75, "#9C2B1B"),   # critical — red
+    (50, "#8C3620"),   # high — orange
+    (25, "#B08814"),   # medium — amber
+    (0,  "#3E7A5A"),   # low — green
 ]
 
 SEV_HEADER_BG = {
-    "CRITICAL": "#FFF1F2",
-    "HIGH":     "#FFF7ED",
-    "MEDIUM":   "#FEFCE8",
-    "LOW":      "#F0FDF4",
-    "INFO":     "#EFF6FF",
-    "PASS":     "#F8FAFC",
+    "CRITICAL": "#F5D5D2",
+    "HIGH":     "#F0E1D6",
+    "MEDIUM":   "#F0E9D9",
+    "LOW":      "#DDECDF",
+    "INFO":     "#F7F3EB",
+    "PASS":     "#F7F3EB",
 }
 
 KC_PHASES = [
@@ -58,11 +58,11 @@ DEFENDER_ACTIONS = {
 }
 
 HEAT_COLORS = [
-    (80, "#DC2626", "#FEE2E2"),
-    (60, "#EA580C", "#FFEDD5"),
-    (40, "#CA8A04", "#FEF9C3"),
-    (20, "#2563EB", "#EFF6FF"),
-    (0,  "#94A3B8", "#F8FAFC"),
+    (80, "#9C2B1B", "#F5D5D2"),
+    (60, "#8C3620", "#F0E1D6"),
+    (40, "#B08814", "#F0E9D9"),
+    (20, "#8C3620", "#F7F3EB"),
+    (0,  "#79806F", "#F7F3EB"),
 ]
 
 
@@ -70,14 +70,14 @@ def _risk_color(score: float) -> str:
     for threshold, color in RISK_COLOR_MAP:
         if score >= threshold:
             return color
-    return "#16A34A"
+    return "#3E7A5A"
 
 
 def _heat_color(pct: float) -> tuple[str, str]:
     for threshold, color, bg in HEAT_COLORS:
         if pct >= threshold:
             return color, bg
-    return "#94A3B8", "#F8FAFC"
+    return "#79806F", "#F7F3EB"
 
 
 async def generate(scan_id: str, report_type: str = "full", user_id: str = "") -> dict:
@@ -134,7 +134,7 @@ async def generate(scan_id: str, report_type: str = "full", user_id: str = "") -
 
     # Add header bg colour per finding
     for f in finding_dicts:
-        f["header_bg"] = SEV_HEADER_BG.get(f["severity"], "#F8FAFC")
+        f["header_bg"] = SEV_HEADER_BG.get(f["severity"], "#F7F3EB")
 
     # Severity counts
     counts = {s: sum(1 for f in finding_dicts if f["severity"] == s) for s in SEVERITY_ORDER}
@@ -159,8 +159,8 @@ async def generate(scan_id: str, report_type: str = "full", user_id: str = "") -
             **p,
             "count": count,
             "heat_pct": round(heat_pct),
-            "color": color if count > 0 else "#CBD5E1",
-            "bg": bg if count > 0 else "#F8FAFC",
+            "color": color if count > 0 else "#464D42",
+            "bg": bg if count > 0 else "#F7F3EB",
             "defender_action": DEFENDER_ACTIONS.get(p["id"], ""),
         })
 

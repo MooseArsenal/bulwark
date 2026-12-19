@@ -11,11 +11,11 @@ const SEV_LIST = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']
 const STATUS_LIST = ['open', 'triaged', 'in_progress', 'fixed', 'false_positive', 'accepted_risk']
 
 const SEV_BG: Record<string, string> = {
-  CRITICAL:'#7F1D1D33', HIGH:'#7C2D1233', MEDIUM:'#71360233', LOW:'#14532D33', INFO:'#1E3A5F33',
+  CRITICAL:'#F5D5D2', HIGH:'#F0E1D6', MEDIUM:'#F0E9D9', LOW:'#DDECDF', INFO:'#DBE5E6',
 }
 const STATUS_COLOR: Record<string, string> = {
-  open:'#FCA5A5', triaged:'#FDBA74', in_progress:'#93C5FD',
-  fixed:'#86EFAC', false_positive:'#475569', accepted_risk:'#64748B',
+  open:'#9C2B1B', triaged:'#B08814', in_progress:'#3E6B72',
+  fixed:'#3E7A5A', false_positive:'#79806F', accepted_risk:'#79806F',
 }
 
 export default function FindingsPage() {
@@ -56,11 +56,11 @@ export default function FindingsPage() {
       {/* Header + stats */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-lg font-semibold flex items-center gap-2" style={{ color: '#E2E8F0' }}>
-            <Zap className="h-5 w-5" style={{ color: '#FDBA74' }} />
+          <h1 className="text-lg font-semibold flex items-center gap-2" style={{ color: '#20261E' }}>
+            <Zap className="h-5 w-5" style={{ color: '#B08814' }} />
             Findings
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: '#64748B' }}>
+          <p className="text-sm mt-0.5" style={{ color: '#79806F' }}>
             {stats?.total ?? 0} total · {stats?.open_count ?? 0} open · {stats?.kev_count ?? 0} CISA KEV
           </p>
         </div>
@@ -70,7 +70,7 @@ export default function FindingsPage() {
               <p className="text-lg font-bold" style={{ color: severityColor(s) }}>
                 {stats?.by_severity?.[s] ?? 0}
               </p>
-              <p className="text-xs" style={{ color: '#475569' }}>{s[0]}</p>
+              <p className="text-xs" style={{ color: '#79806F' }}>{s[0]}</p>
             </div>
           ))}
         </div>
@@ -78,27 +78,27 @@ export default function FindingsPage() {
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap rounded-lg px-4 py-3"
-        style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}>
-        <Filter className="h-3.5 w-3.5 shrink-0" style={{ color: '#475569' }} />
+        style={{ background: '#F7F3EB', border: '0.5px solid #CBBFA4' }}>
+        <Filter className="h-3.5 w-3.5 shrink-0" style={{ color: '#79806F' }} />
         <div className="flex gap-1.5 flex-wrap">
           {['all', ...SEV_LIST].map(s => (
             <button key={s} onClick={() => setSevFilter(s)}
               className="rounded-full px-2.5 py-0.5 text-xs capitalize transition-colors"
               style={{
-                background: sevFilter === s ? '#1D4ED8' : 'transparent',
-                color: sevFilter === s ? '#EFF6FF' : '#94A3B8',
-                border: `0.5px solid ${sevFilter === s ? '#1D4ED8' : '#334155'}`,
+                background: sevFilter === s ? '#B0472C' : 'transparent',
+                color: sevFilter === s ? '#F7F3EB' : '#79806F',
+                border: `0.5px solid ${sevFilter === s ? '#B0472C' : '#B4A788'}`,
               }}>
               {s}
             </button>
           ))}
         </div>
-        <div className="w-px h-4" style={{ background: '#1E3A5F' }} />
+        <div className="w-px h-4" style={{ background: '#CBBFA4' }} />
         <select
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
           className="text-xs rounded-md px-2 py-1 outline-none"
-          style={{ background: '#0F172A', border: '0.5px solid #1E3A5F', color: '#94A3B8' }}
+          style={{ background: '#DED6C0', border: '0.5px solid #CBBFA4', color: '#79806F' }}
         >
           <option value="all">All statuses</option>
           {STATUS_LIST.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
@@ -107,30 +107,30 @@ export default function FindingsPage() {
           onClick={() => setKevOnly(!kevOnly)}
           className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors"
           style={{
-            background: kevOnly ? '#7F1D1D33' : 'transparent',
-            color: kevOnly ? '#FCA5A5' : '#94A3B8',
-            border: `0.5px solid ${kevOnly ? '#7F1D1D55' : '#334155'}`,
+            background: kevOnly ? '#F5D5D2' : 'transparent',
+            color: kevOnly ? '#9C2B1B' : '#79806F',
+            border: `0.5px solid ${kevOnly ? '#9C2B1B' : '#B4A788'}`,
           }}>
           CISA KEV only
         </button>
       </div>
 
       {/* Findings list */}
-      <div className="rounded-lg overflow-hidden" style={{ border: '0.5px solid #1E3A5F' }}>
+      <div className="rounded-lg overflow-hidden" style={{ border: '0.5px solid #CBBFA4' }}>
         {isLoading ? (
           Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-16 animate-pulse" style={{ background: '#1E293B', borderTop: i > 0 ? '0.5px solid #1E3A5F' : undefined }} />
+            <div key={i} className="h-16 animate-pulse" style={{ background: '#F7F3EB', borderTop: i > 0 ? '0.5px solid #CBBFA4' : undefined }} />
           ))
         ) : (findings ?? []).length === 0 ? (
-          <div className="flex flex-col items-center py-16 gap-2" style={{ background: '#1E293B' }}>
-            <Zap className="h-8 w-8" style={{ color: '#334155' }} />
-            <p className="text-sm" style={{ color: '#475569' }}>No findings match your filters</p>
+          <div className="flex flex-col items-center py-16 gap-2" style={{ background: '#F7F3EB' }}>
+            <Zap className="h-8 w-8" style={{ color: '#B4A788' }} />
+            <p className="text-sm" style={{ color: '#79806F' }}>No findings match your filters</p>
           </div>
         ) : (
           (findings ?? []).map((f: any, i: number) => (
             <div key={f.id}
               className="flex items-start gap-3 px-4 py-3"
-              style={{ background: '#1E293B', borderTop: i > 0 ? '0.5px solid #1E3A5F' : undefined }}>
+              style={{ background: '#F7F3EB', borderTop: i > 0 ? '0.5px solid #CBBFA4' : undefined }}>
 
               {/* Severity badge */}
               <span className="text-xs font-medium rounded-full px-2 py-0.5 shrink-0 mt-0.5"
@@ -141,31 +141,31 @@ export default function FindingsPage() {
               {/* Content */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2 flex-wrap">
-                  <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>{f.title}</p>
+                  <p className="text-sm font-medium" style={{ color: '#20261E' }}>{f.title}</p>
                   <div className="flex items-center gap-2 shrink-0">
                     {f.is_in_kev && (
                       <span className="text-xs font-medium rounded px-1.5 py-0.5"
-                        style={{ background: '#7F1D1D33', color: '#FCA5A5' }}>KEV</span>
+                        style={{ background: '#F5D5D2', color: '#9C2B1B' }}>KEV</span>
                     )}
                     {f.cvss_score > 0 && (
-                      <span className="text-xs" style={{ color: '#64748B' }}>
+                      <span className="text-xs" style={{ color: '#79806F' }}>
                         CVSS {f.cvss_score.toFixed(1)}
                       </span>
                     )}
                     {f.cve_id?.startsWith('CVE-') && (
                       <a href={`https://nvd.nist.gov/vuln/detail/${f.cve_id}`}
                         target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-3.5 w-3.5" style={{ color: '#475569' }} />
+                        <ExternalLink className="h-3.5 w-3.5" style={{ color: '#79806F' }} />
                       </a>
                     )}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 mt-1 flex-wrap">
-                  <span className="text-xs" style={{ color: '#475569' }}>{f.source}</span>
+                  <span className="text-xs" style={{ color: '#79806F' }}>{f.source}</span>
                   {f.owasp_category && (
-                    <span className="text-xs" style={{ color: '#475569' }}>{f.owasp_category}</span>
+                    <span className="text-xs" style={{ color: '#79806F' }}>{f.owasp_category}</span>
                   )}
-                  <span className="text-xs" style={{ color: '#334155' }}>{formatRelative(f.first_seen)}</span>
+                  <span className="text-xs" style={{ color: '#B4A788' }}>{formatRelative(f.first_seen)}</span>
                 </div>
               </div>
 
@@ -175,9 +175,9 @@ export default function FindingsPage() {
                 onChange={e => updateStatus.mutate({ id: f.id, status: e.target.value })}
                 className="text-xs rounded-md px-2 py-1 outline-none shrink-0"
                 style={{
-                  background: '#0F172A',
-                  border: `0.5px solid ${STATUS_COLOR[f.status] ?? '#1E3A5F'}44`,
-                  color: STATUS_COLOR[f.status] ?? '#94A3B8',
+                  background: '#DED6C0',
+                  border: `0.5px solid ${STATUS_COLOR[f.status] ?? '#CBBFA4'}44`,
+                  color: STATUS_COLOR[f.status] ?? '#79806F',
                 }}>
                 {STATUS_LIST.map(s => (
                   <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>

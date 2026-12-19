@@ -33,30 +33,36 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex w-60 flex-col border-r"
+      className="flex w-60 flex-col z-10"
       style={{
-        background: '#0C1628',
-        borderColor: '#1E3A5F',
+        background: 'linear-gradient(180deg, rgba(247,243,235,0.94), rgba(222,214,192,0.9))',
+        backdropFilter: 'saturate(1.1) blur(6px)',
+        WebkitBackdropFilter: 'saturate(1.1) blur(6px)',
+        borderRight: '1px solid #B4A788',
+        boxShadow: '1px 0 0 rgba(255,255,255,0.4) inset',
       }}
     >
-      {/* Logo */}
+      {/* Logo cartouche */}
       <div
         className="flex h-14 items-center gap-3 px-4"
-        style={{ borderBottom: '1px solid #1E3A5F' }}
+        style={{ borderBottom: '1px solid #CBBFA4' }}
       >
         <div
           className="flex h-8 w-8 items-center justify-center rounded-lg"
-          style={{ background: '#1D4ED8' }}
+          style={{
+            background: '#B0472C',
+            boxShadow: '0 1px 2px rgba(140,54,32,0.35), 0 0 0 1px rgba(140,54,32,0.15) inset',
+          }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
               d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V6L12 2z"
-              fill="#EFF6FF"
+              fill="#F7F3EB"
               fillOpacity=".95"
             />
             <path
               d="M9 12l2 2 4-4"
-              stroke="#1D4ED8"
+              stroke="#B0472C"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -66,7 +72,11 @@ export function Sidebar() {
         <div>
           <span
             className="text-sm font-bold tracking-widest"
-            style={{ color: '#E2E8F0', letterSpacing: '0.1em' }}
+            style={{
+              color: '#20261E',
+              letterSpacing: '0.14em',
+              fontFamily: 'var(--display)',
+            }}
           >
             BULWARK
           </span>
@@ -81,7 +91,7 @@ export function Sidebar() {
               <div
                 key={i}
                 className="my-2"
-                style={{ height: '1px', background: '#1E3A5F' }}
+                style={{ height: '1px', background: '#CBBFA4' }}
               />
             )
           }
@@ -98,15 +108,15 @@ export function Sidebar() {
                 'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors',
               )}
               style={{
-                background: active ? '#1D4ED820' : 'transparent',
-                color: active ? '#60A5FA' : '#94A3B8',
+                background: active ? '#B0472C20' : 'transparent',
+                color: active ? '#3E6B72' : '#79806F',
                 fontWeight: active ? 500 : 400,
               }}
               onMouseEnter={e => {
-                if (!active) (e.currentTarget as HTMLElement).style.color = '#CBD5E1'
+                if (!active) (e.currentTarget as HTMLElement).style.color = '#464D42'
               }}
               onMouseLeave={e => {
-                if (!active) (e.currentTarget as HTMLElement).style.color = '#94A3B8'
+                if (!active) (e.currentTarget as HTMLElement).style.color = '#79806F'
               }}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -122,21 +132,21 @@ export function Sidebar() {
       {/* Tagline */}
       <div
         className="px-4 pb-2 pt-1"
-        style={{ borderTop: '1px solid #1E293B' }}
+        style={{ borderTop: '1px solid #F7F3EB' }}
       >
         <p
           className="text-center text-[10px] tracking-widest uppercase"
-          style={{ color: '#334155' }}
+          style={{ color: '#B4A788' }}
         >
           Fortify · Detect · Defend
         </p>
       </div>
 
       {/* User */}
-      <div className="p-3" style={{ borderTop: '1px solid #1E3A5F' }}>
+      <div className="p-3" style={{ borderTop: '1px solid #CBBFA4' }}>
         <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
           <UserButton afterSignOutUrl="/sign-in" />
-          <span className="text-xs" style={{ color: '#64748B' }}>Account</span>
+          <span className="text-xs" style={{ color: '#79806F' }}>Account</span>
         </div>
       </div>
     </aside>

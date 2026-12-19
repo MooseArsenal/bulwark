@@ -50,32 +50,32 @@ export default function NewScanPage() {
   return (
     <div className="max-w-2xl space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-lg font-semibold" style={{ color: '#E2E8F0' }}>Launch new scan</h1>
-        <p className="text-sm mt-0.5" style={{ color: '#64748B' }}>
+        <h1 className="text-lg font-semibold" style={{ color: '#20261E' }}>Launch new scan</h1>
+        <p className="text-sm mt-0.5" style={{ color: '#79806F' }}>
           Configure your target and scan profile
         </p>
       </div>
 
       {/* Target */}
-      <div className="rounded-lg p-5 space-y-4" style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}>
-        <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>Target</p>
+      <div className="rounded-lg p-5 space-y-4" style={{ background: '#F7F3EB', border: '0.5px solid #CBBFA4' }}>
+        <p className="text-sm font-medium" style={{ color: '#20261E' }}>Target</p>
         <input
           value={target}
           onChange={e => setTarget(e.target.value)}
           placeholder="example.com or 192.168.1.1"
           className="w-full rounded-lg px-3 py-2.5 text-sm outline-none transition-colors"
           style={{
-            background: '#0F172A', border: '0.5px solid #1E3A5F',
-            color: '#E2E8F0',
+            background: '#DED6C0', border: '0.5px solid #CBBFA4',
+            color: '#20261E',
           }}
-          onFocus={e => (e.target.style.borderColor = '#1D4ED8')}
-          onBlur={e => (e.target.style.borderColor = '#1E3A5F')}
+          onFocus={e => (e.target.style.borderColor = '#B0472C')}
+          onBlur={e => (e.target.style.borderColor = '#CBBFA4')}
         />
 
         {/* Link to asset */}
         {assets && assets.length > 0 && (
           <div>
-            <p className="text-xs mb-1.5" style={{ color: '#475569' }}>
+            <p className="text-xs mb-1.5" style={{ color: '#79806F' }}>
               Link to asset (optional)
             </p>
             <select
@@ -86,7 +86,7 @@ export default function NewScanPage() {
                 if (asset) setTarget(asset.target)
               }}
               className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-              style={{ background: '#0F172A', border: '0.5px solid #1E3A5F', color: '#E2E8F0' }}
+              style={{ background: '#DED6C0', border: '0.5px solid #CBBFA4', color: '#20261E' }}
             >
               <option value="">— No asset —</option>
               {assets.map((a: any) => (
@@ -98,8 +98,8 @@ export default function NewScanPage() {
       </div>
 
       {/* Scan type */}
-      <div className="rounded-lg p-5 space-y-3" style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}>
-        <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>Scan profile</p>
+      <div className="rounded-lg p-5 space-y-3" style={{ background: '#F7F3EB', border: '0.5px solid #CBBFA4' }}>
+        <p className="text-sm font-medium" style={{ color: '#20261E' }}>Scan profile</p>
         <div className="grid grid-cols-3 gap-2">
           {SCAN_TYPES.map(type => {
             const Icon = type.icon
@@ -110,12 +110,12 @@ export default function NewScanPage() {
                 onClick={() => setScanType(type.id)}
                 className="rounded-lg p-3 text-left transition-all"
                 style={{
-                  background: active ? '#1D4ED820' : '#0F172A',
-                  border: `0.5px solid ${active ? '#1D4ED8' : '#1E3A5F'}`,
+                  background: active ? '#B0472C20' : '#DED6C0',
+                  border: `0.5px solid ${active ? '#B0472C' : '#CBBFA4'}`,
                 }}
               >
-                <Icon className="h-4 w-4 mb-1.5" style={{ color: active ? '#60A5FA' : '#475569' }} />
-                <p className="text-xs font-medium" style={{ color: active ? '#E2E8F0' : '#94A3B8' }}>
+                <Icon className="h-4 w-4 mb-1.5" style={{ color: active ? '#3E6B72' : '#79806F' }} />
+                <p className="text-xs font-medium" style={{ color: active ? '#20261E' : '#79806F' }}>
                   {type.label}
                 </p>
               </button>
@@ -125,15 +125,15 @@ export default function NewScanPage() {
 
         {/* Selected description */}
         {selected && (
-          <div className="rounded-md px-3 py-2.5" style={{ background: '#0F172A', border: '0.5px solid #1E3A5F' }}>
+          <div className="rounded-md px-3 py-2.5" style={{ background: '#DED6C0', border: '0.5px solid #CBBFA4' }}>
             <div className="flex items-center justify-between mb-1">
-              <p className="text-xs font-medium" style={{ color: '#E2E8F0' }}>{selected.label}</p>
+              <p className="text-xs font-medium" style={{ color: '#20261E' }}>{selected.label}</p>
               <span className="text-xs rounded-full px-2 py-0.5"
-                style={{ background: '#1E3A5F', color: '#94A3B8' }}>
+                style={{ background: '#CBBFA4', color: '#79806F' }}>
                 ~{selected.time}
               </span>
             </div>
-            <p className="text-xs" style={{ color: '#64748B' }}>{selected.desc}</p>
+            <p className="text-xs" style={{ color: '#79806F' }}>{selected.desc}</p>
           </div>
         )}
       </div>
@@ -145,7 +145,7 @@ export default function NewScanPage() {
           onClick={() => launch.mutate()}
           disabled={!target.trim() || launch.isPending}
           className="flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition-all disabled:opacity-40"
-          style={{ background: '#1D4ED8', color: '#EFF6FF' }}
+          style={{ background: '#B0472C', color: '#F7F3EB' }}
         >
           <Shield className="h-4 w-4" />
           {launch.isPending ? 'Launching...' : 'Launch scan'}
@@ -154,7 +154,7 @@ export default function NewScanPage() {
           type="button"
           onClick={() => router.back()}
           className="rounded-lg px-4 py-2.5 text-sm transition-colors"
-          style={{ color: '#64748B' }}
+          style={{ color: '#79806F' }}
         >
           Cancel
         </button>

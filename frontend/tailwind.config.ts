@@ -6,20 +6,32 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        /* ── Bulwark fortress palette ─────────────── */
-        fortress:  '#0C1628',
-        rampart:   '#0F172A',
-        bastion:   '#1E293B',
-        steel:     '#334155',
-        parapet:   '#60A5FA',
-        torch:     '#F59E0B',
+        /* ── MooseArsenal / SiegeTower brand palette ─────────
+           All values reference CSS variables set in theme.css. */
+        ground:       'var(--ground)',
+        'ground-2':   'var(--ground-2)',
+        surface:      'var(--surface)',
+        'surface-2':  'var(--surface-2)',
+        field:        'var(--field)',
+        ink:          'var(--ink)',
+        'ink-soft':   'var(--ink-soft)',
+        'ink-faint':  'var(--ink-faint)',
+        line:         'var(--line)',
+        'line-strong':'var(--line-strong)',
+        terracotta:   'var(--accent)',
+        'terracotta-deep': 'var(--accent-deep)',
+        azure:        'var(--azure)',
+        brass:        'var(--brass)',
+        good:         'var(--good)',
+        warn:         'var(--warn)',
+        crit:         'var(--crit)',
 
-        /* ── shadcn CSS-variable colours ─────────── */
+        /* ── shadcn/ui HSL variables (kept for downstream compat) ─ */
         background: 'hsl(var(--background))',
-        foreground:  'hsl(var(--foreground))',
+        foreground: 'hsl(var(--foreground))',
         card: {
-          DEFAULT:     'hsl(var(--card))',
-          foreground:  'hsl(var(--card-foreground))',
+          DEFAULT:    'hsl(var(--card))',
+          foreground: 'hsl(var(--card-foreground))',
         },
         border:  'hsl(var(--border))',
         input:   'hsl(var(--input))',
@@ -51,22 +63,22 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        sans:    ['var(--font-plex-sans)', 'IBM Plex Sans', 'system-ui', 'sans-serif'],
+        display: ['var(--font-fraunces)',  'Fraunces', 'Georgia', 'serif'],
+        mono:    ['var(--font-plex-mono)', 'IBM Plex Mono', 'ui-monospace', 'monospace'],
+      },
+      boxShadow: {
+        'siege':      '0 1px 2px rgba(36,42,34,.11), 0 12px 26px -14px rgba(36,42,34,.34)',
+        'siege-lift': '0 3px 7px rgba(36,42,34,.14), 0 24px 48px -20px rgba(36,42,34,.40)',
       },
       keyframes: {
         'fade-in': {
           '0%':   { opacity: '0', transform: 'translateY(4px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
-        'pulse-shield': {
-          '0%, 100%': { opacity: '1' },
-          '50%':      { opacity: '0.6' },
-        },
       },
       animation: {
-        'fade-in':     'fade-in 0.2s ease-out',
-        'pulse-shield': 'pulse-shield 2s ease-in-out infinite',
+        'fade-in': 'fade-in 0.2s ease-out',
       },
     },
   },

@@ -23,12 +23,12 @@ export function formatRelative(date: string | Date) {
 }
 
 export function severityColor(severity: string): string {
-  return { CRITICAL:'#FCA5A5', HIGH:'#FDBA74', MEDIUM:'#FDE68A', LOW:'#86EFAC', INFO:'#93C5FD', PASS:'#94A3B8' }[severity.toUpperCase()] ?? '#94A3B8'
+  return { CRITICAL:'#9C2B1B', HIGH:'#B08814', MEDIUM:'#B08814', LOW:'#3E7A5A', INFO:'#3E6B72', PASS:'#79806F' }[severity.toUpperCase()] ?? '#79806F'
 }
 
 export function riskColor(score: number): string {
-  if (score >= 75) return '#FCA5A5'
-  if (score >= 50) return '#FDBA74'
-  if (score >= 25) return '#FDE68A'
-  return '#86EFAC'
+  if (score >= 75) return '#9C2B1B'
+  if (score >= 50) return '#B08814'
+  if (score >= 25) return '#B08814'
+  return '#3E7A5A'
 }
