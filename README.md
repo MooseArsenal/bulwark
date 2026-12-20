@@ -229,6 +229,15 @@ token's own issuer claim never decides which keys to trust):
 
 Keep `NEXT_PUBLIC_AUTH_MODE` in sync with `BULWARK_AUTH_MODE` so the sign-in UI matches.
 
+In `local` mode the dashboard's session is an `HttpOnly`, `SameSite=Strict`
+cookie set by the API, so the dashboard and the API must share a site (for
+example `app.example.com` and `api.example.com`, or two ports on one host) and
+the dashboard's origin must be listed in `BULWARK_ALLOWED_ORIGINS`. Scripts and
+other API clients can send the `access_token` returned by `POST /api/auth/login`
+as a bearer token instead. Until the one-time password is replaced the API
+answers `403` to everything else, and changing a password signs out every
+other session.
+
 In `oidc` and `clerk` mode Bulwark stores no passwords: sign-in is delegated to
 the provider, and self-registration is whatever that provider allows (OIDC
 auto-provisioning is off by default). In `local` mode passwords are stored only

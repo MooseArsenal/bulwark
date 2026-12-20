@@ -17,6 +17,7 @@ Two primitives live here, both standard:
 
 Nothing here talks to the database; callers own user lookup and persistence.
 """
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -29,6 +30,30 @@ settings = get_settings()
 # Fixed issuer so get_current_user can route a local token to local
 # verification. It is never derived from the token itself.
 LOCAL_ISSUER = "bulwark-local"
+
+# The dashboard's session lives in this cookie: HttpOnly, so page script (and
+# anything injected into the page) cannot read the token, and SameSite=Strict,
+# so another site cannot make the browser send it.
+SESSION_COOKIE = "bulwark_session"
+# A request authenticated by the cookie must also carry this header on any
+# state-changing method. A page on another origin cannot add a custom header
+# without a CORS preflight, which only the configured origins pass.
+CSRF_HEADER = "x-bulwark-csrf"
+
+# While an account must change its password, its session may only do this.
+PASSWORD_CHANGE_PATHS = frozenset({
+    "/api/auth/me", "/api/auth/change-password", "/api/auth/logout", "/api/auth/config",
+})
+
+
+def password_version(password_hash: str | None) -> str:
+    """A short fingerprint of the stored hash, carried in each session token.
+
+    Changing the password changes the hash, so every token issued before the
+    change stops verifying, without a table of revoked tokens. It reveals
+    nothing useful about the hash: 64 bits of a SHA-256 over a bcrypt string.
+    """
+    return hashlib.sha256((password_hash or "").encode("utf-8")).hexdigest()[:16]
 _ALGORITHM = "HS256"
 
 # bcrypt hashes at most 72 bytes of input; longer passwords are truncated by
@@ -76,7 +101,7 @@ def signing_key() -> str:
 
 
 def create_local_token(user_id: str, role: str, email: str,
-                       ttl_hours: int | None = None) -> str:
+                       ttl_hours: int | None = None, *, password_hash: str | None = None) -> str:
     """Issue a signed session token for a local user."""
     now = datetime.now(timezone.utc)
     ttl = ttl_hours if ttl_hours is not None else settings.local_session_ttl_hours
@@ -85,6 +110,7 @@ def create_local_token(user_id: str, role: str, email: str,
         "sub": user_id,
         "email": email,
         "role": role,
+        "pwv": password_version(password_hash),
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=ttl)).timestamp()),
     }

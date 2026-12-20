@@ -6,7 +6,6 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { isClerk } from '@/lib/authMode'
-import { getStoredToken } from '@/lib/token'
 import { formatRelative, riskColor, severityChip, severityInk, tint } from '@/lib/utils'
 import {
   Shield, Target, ShieldAlert, CheckSquare,
@@ -76,8 +75,9 @@ export default function ScanDetailPage() {
 
     let cancelled = false
     const connect = async () => {
-      // Fetch a fresh token to authenticate the socket. Clerk mints one on
-      // demand; local/OIDC mode uses the stored session token.
+      // Clerk mints a token on demand for the socket. With local sign-in the
+      // browser sends the HttpOnly session cookie with the handshake itself,
+      // so no token is put in the URL.
       let token = ''
       try {
         if (isClerk) {
@@ -85,8 +85,6 @@ export default function ScanDetailPage() {
           if (clerk?.session) {
             token = (await clerk.session.getToken()) ?? ''
           }
-        } else {
-          token = getStoredToken() ?? ''
         }
       } catch {
         // no token — socket will be rejected, polling still covers updates
@@ -94,7 +92,9 @@ export default function ScanDetailPage() {
       if (cancelled) return
 
       const base = process.env.NEXT_PUBLIC_API_URL?.replace('http', 'ws') ?? 'ws://localhost:8000'
-      const wsUrl = `${base}/api/scans/${id}/ws?token=${encodeURIComponent(token)}`
+      const wsUrl = isClerk
+        ? `${base}/api/scans/${id}/ws?token=${encodeURIComponent(token)}`
+        : `${base}/api/scans/${id}/ws`
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
       ws.onmessage = () => {

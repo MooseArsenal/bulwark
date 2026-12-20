@@ -29,6 +29,39 @@ RATE_LIMITS = {
 }
 
 
+# Buckets that must hold even when Redis is down. Everything else fails open
+# so a Redis hiccup cannot take the API offline, but a password-guessing limit
+# that disappears whenever Redis does is not a limit.
+_ALWAYS_LIMITED = {"login"}
+_local_hits: dict[str, list[float]] = {}
+_LOCAL_MAX_KEYS = 10_000
+
+
+def _local_allow(key: str, max_req: int, window: int, now: float | None = None) -> bool:
+    """In-process sliding window, per worker. Used only as the fallback."""
+    now = time.time() if now is None else now
+    hits = [t for t in _local_hits.get(key, ()) if t > now - window]
+    if len(hits) >= max_req:
+        _local_hits[key] = hits
+        return False
+    hits.append(now)
+    if key not in _local_hits and len(_local_hits) >= _LOCAL_MAX_KEYS:
+        # Bounded memory: drop the keys with the oldest activity.
+        for stale in sorted(_local_hits, key=lambda k: _local_hits[k][-1:] or [0])[:_LOCAL_MAX_KEYS // 10]:
+            _local_hits.pop(stale, None)
+    _local_hits[key] = hits
+    return True
+
+
+def _too_many(max_req: int, window: int) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"detail": f"Rate limit exceeded. Max {max_req} requests "
+                           f"per {window}s for this endpoint."},
+        headers={"Retry-After": str(window)},
+    )
+
+
 def _bucket_for(request: Request) -> str:
     path = request.url.path
     method = request.method
@@ -96,6 +129,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         key = f"ratelimit:{bucket}:{ip}"
 
         r = await self._get_redis()
+        counted = False
         if r is not None:
             try:
                 now = time.time()
@@ -107,6 +141,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     pipe.expire(key, window)
                     results = await pipe.execute()
                 count = results[2]
+                counted = True
 
                 if count > max_req:
                     logger.warning("ratelimit.exceeded", ip=ip, bucket=bucket, count=count)
@@ -121,6 +156,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             except Exception as e:
                 # Fail open — don't break the API if Redis hiccups
                 logger.debug("ratelimit.redis_error", error=str(e))
+
+        if not counted and bucket in _ALWAYS_LIMITED and not _local_allow(key, max_req, window):
+            logger.warning("ratelimit.exceeded", ip=ip, bucket=bucket, fallback="in-process")
+            return _too_many(max_req, window)
 
         return await call_next(request)
 

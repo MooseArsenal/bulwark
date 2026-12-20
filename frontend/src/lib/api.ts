@@ -1,10 +1,12 @@
 import axios from 'axios'
 import { isClerk } from './authMode'
-import { getStoredToken } from './token'
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000',
   headers: { 'Content-Type': 'application/json' },
+  // Local sign-in keeps the session in an HttpOnly cookie set by the API, so
+  // the browser must be told to send it. Clerk mode sends a bearer token.
+  withCredentials: !isClerk,
 })
 
 // Race a promise against a timeout — protects us from Clerk's getToken()
@@ -20,9 +22,10 @@ api.interceptors.request.use(async (config) => {
   if (typeof window === 'undefined') return config
 
   if (!isClerk) {
-    // Local (or OIDC) mode: attach the stored session token, if any.
-    const token = getStoredToken()
-    if (token) config.headers.Authorization = `Bearer ${token}`
+    // The session cookie travels on its own; page script never sees the
+    // token. The API accepts a cookie-authenticated change only with this
+    // header, which another site cannot add (it would need a CORS preflight).
+    config.headers['X-Bulwark-CSRF'] = '1'
     return config
   }
 

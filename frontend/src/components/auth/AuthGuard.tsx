@@ -1,22 +1,25 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { isAuthed } from '@/lib/authClient'
+import { sessionState } from '@/lib/authClient'
 
-// Client-side route guard for local/OIDC mode, where the server can't read the
-// browser-held token. The API is always the real authority — it rejects any
-// request without a valid token — so this only decides whether to render the
-// dashboard shell or bounce to the sign-in page.
+// Client-side route guard for local/OIDC mode. The session cookie is HttpOnly,
+// so the page cannot see it; it asks the API instead. The API is always the
+// real authority (it rejects any request without a valid session), so this
+// only decides whether to render the dashboard shell or go to sign-in. An
+// account that still has to replace its password is sent there too.
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [ok, setOk] = useState(false)
 
   useEffect(() => {
-    if (isAuthed()) {
-      setOk(true)
-    } else {
-      router.replace('/sign-in')
-    }
+    let cancelled = false
+    sessionState().then((state) => {
+      if (cancelled) return
+      if (state === 'ok') setOk(true)
+      else router.replace('/sign-in')
+    })
+    return () => { cancelled = true }
   }, [router])
 
   if (!ok) return null

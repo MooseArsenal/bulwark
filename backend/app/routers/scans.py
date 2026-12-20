@@ -349,31 +349,45 @@ async def scan_progress_ws(
 ):
     """WebSocket — streams real-time scan progress from Redis pub/sub.
 
-    Requires a valid Clerk token (passed as ?token=... query param) and
-    verifies the scan belongs to the authenticated user's org before
-    streaming, so scan IDs can't be enumerated by unauthenticated clients.
+    Requires a valid Clerk token (passed as ?token=... query param) or, with
+    local sign-in, the dashboard's session cookie, and verifies the scan
+    belongs to the authenticated user's org before streaming, so scan IDs
+    can't be enumerated by unauthenticated clients.
     """
     # ── Authenticate the socket before accepting ─────────────────
-    if not token:
+    from app.core.local_auth import SESSION_COOKIE
+    local_mode = settings.effective_auth_mode == "local"
+    session = websocket.cookies.get(SESSION_COOKIE) if local_mode else None
+    if not token and not session:
         await websocket.close(code=4401)  # unauthorized
         return
 
     try:
-        from app.core.auth import _verify_clerk_token
+        from app.core.auth import _verify_clerk_token, local_user_from_token
         from app.database import AsyncSessionLocal
         from app.models import User, Scan
 
-        payload = await _verify_clerk_token(token)
-        clerk_user_id = payload.get("sub")
-        if not clerk_user_id:
-            await websocket.close(code=4401)
-            return
-
         async with AsyncSessionLocal() as db:
-            user_res = await db.execute(
-                select(User).where(User.clerk_user_id == clerk_user_id)
-            )
-            user = user_res.scalar_one_or_none()
+            if local_mode:
+                # A browser sends cookies with any socket it opens, so the
+                # page that opened this one must be one of ours.
+                if websocket.headers.get("origin") not in settings.origins_list:
+                    await websocket.close(code=4403)
+                    return
+                user = await local_user_from_token(session or token, db)
+                if user.must_change_password:
+                    await websocket.close(code=4403)
+                    return
+            else:
+                payload = await _verify_clerk_token(token)
+                clerk_user_id = payload.get("sub")
+                if not clerk_user_id:
+                    await websocket.close(code=4401)
+                    return
+                user_res = await db.execute(
+                    select(User).where(User.clerk_user_id == clerk_user_id)
+                )
+                user = user_res.scalar_one_or_none()
             if not user:
                 await websocket.close(code=4401)
                 return

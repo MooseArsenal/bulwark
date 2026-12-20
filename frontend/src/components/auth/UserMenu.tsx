@@ -23,7 +23,7 @@ export function UserMenu() {
         {(email[0] || 'U').toUpperCase()}
       </div>
       <button
-        onClick={localLogout}
+        onClick={() => { void localLogout() }}
         title="Sign out"
         aria-label="Sign out"
         className="flex h-8 w-8 items-center justify-center rounded-md text-ink-soft"
