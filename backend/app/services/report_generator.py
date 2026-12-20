@@ -21,11 +21,22 @@ REPORTS_DIR  = Path("/app/reports")
 
 SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "PASS"]
 
+# MooseArsenal suite severity scale (solid chip, white text). The dashboard's
+# copy is SEVERITY in frontend/src/lib/utils.ts; keep the two in step.
+SEVERITY_COLORS = {
+    "CRITICAL": "#9C1F17",
+    "HIGH":     "#C0392B",
+    "MEDIUM":   "#B9770E",
+    "LOW":      "#1E7A46",
+    "INFO":     "#3E6B72",
+    "PASS":     "#7C6A55",
+}
+
 RISK_COLOR_MAP = [
-    (75, "#9C2B1B"),   # critical — red
-    (50, "#8C3620"),   # high — orange
-    (25, "#B08814"),   # medium — amber
-    (0,  "#3E7A5A"),   # low — green
+    (75, SEVERITY_COLORS["CRITICAL"]),
+    (50, SEVERITY_COLORS["HIGH"]),
+    (25, SEVERITY_COLORS["MEDIUM"]),
+    (0,  SEVERITY_COLORS["LOW"]),
 ]
 
 SEV_HEADER_BG = {
@@ -33,8 +44,8 @@ SEV_HEADER_BG = {
     "HIGH":     "#F0E1D6",
     "MEDIUM":   "#F0E9D9",
     "LOW":      "#DDECDF",
-    "INFO":     "#F7F3EB",
-    "PASS":     "#F7F3EB",
+    "INFO":     "#DBE5E6",
+    "PASS":     "#ECE7DA",
 }
 
 KC_PHASES = [
@@ -58,10 +69,10 @@ DEFENDER_ACTIONS = {
 }
 
 HEAT_COLORS = [
-    (80, "#9C2B1B", "#F5D5D2"),
-    (60, "#8C3620", "#F0E1D6"),
-    (40, "#B08814", "#F0E9D9"),
-    (20, "#8C3620", "#F7F3EB"),
+    (80, SEVERITY_COLORS["CRITICAL"], "#F5D5D2"),
+    (60, SEVERITY_COLORS["HIGH"],     "#F0E1D6"),
+    (40, SEVERITY_COLORS["MEDIUM"],   "#F0E9D9"),
+    (20, SEVERITY_COLORS["INFO"],     "#DBE5E6"),
     (0,  "#79806F", "#F7F3EB"),
 ]
 
@@ -70,7 +81,7 @@ def _risk_color(score: float) -> str:
     for threshold, color in RISK_COLOR_MAP:
         if score >= threshold:
             return color
-    return "#3E7A5A"
+    return SEVERITY_COLORS["LOW"]
 
 
 def _heat_color(pct: float) -> tuple[str, str]:

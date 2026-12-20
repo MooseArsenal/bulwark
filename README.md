@@ -115,6 +115,9 @@ The split is deliberate: the engine is decoupled from storage so it runs in a 3-
 **Engine & CLI:** Python 3.12, async scanners, SARIF 2.1.0 output
 **Platform backend:** FastAPI, SQLAlchemy (async), PostgreSQL, Celery + Redis, Clerk auth
 **Platform frontend:** Next.js 15, React 19, TailwindCSS
+
+The dashboard uses the MooseArsenal suite theme: light by default, with a dark mode toggled from the button in the top bar and remembered in the browser (`localStorage` key `bulwark-theme`). Fonts are bundled with the app; it makes no request to a font CDN.
+
 **Scanners:** Nmap, Nikto, Nuclei, plus native TLS/header/DNS/exposure modules
 **Packaging:** Docker, GitHub Actions (multi-arch builds to GHCR)
 

@@ -5,18 +5,19 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
 import { Target, Shield, ChevronDown } from 'lucide-react'
-import { severityColor } from '@/lib/utils'
+import { CHART_TOOLTIP, severityChip, tint } from '@/lib/utils'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ResponsiveContainer,
 } from 'recharts'
 
 const PHASE_ICONS = ['🔍','⚙️','📦','⚡','💾','📡','🎯']
+/* Phase heat on the severity scale: five distinct steps. */
 function heatColor(pct: number) {
-  if (pct >= 80) return '#9C2B1B'
-  if (pct >= 60) return '#B08814'
-  if (pct >= 40) return '#B08814'
-  if (pct >= 20) return '#3E6B72'
-  return '#B4A788'
+  if (pct >= 80) return 'var(--sev-critical-ink)'
+  if (pct >= 60) return 'var(--sev-high-ink)'
+  if (pct >= 40) return 'var(--sev-medium-ink)'
+  if (pct >= 20) return 'var(--sev-info-ink)'
+  return 'var(--line-strong)'
 }
 
 export default function KillChainPage() {
@@ -45,15 +46,15 @@ export default function KillChainPage() {
     <div className="space-y-5 animate-fade-in">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-lg font-semibold flex items-center gap-2" style={{ color:'#20261E' }}>
-            <Target className="h-5 w-5" style={{ color:'#9C2B1B' }} /> Cyber Kill Chain
+          <h1 className="text-lg font-semibold flex items-center gap-2" style={{ color:'var(--ink)' }}>
+            <Target className="h-5 w-5" style={{ color:'var(--crit)' }} /> Cyber Kill Chain
           </h1>
-          <p className="text-sm mt-0.5" style={{ color:'#79806F' }}>Lockheed Martin 7-phase adversary mapping</p>
+          <p className="text-sm mt-0.5" style={{ color:'var(--ink-faint)' }}>Lockheed Martin 7-phase adversary mapping</p>
         </div>
         {!scanId && scans && (
           <select value={selectedScan} onChange={e => setSelectedScan(e.target.value)}
             className="rounded-lg px-3 py-2 text-sm outline-none"
-            style={{ background:'#F7F3EB', border:'0.5px solid #CBBFA4', color:'#20261E' }}>
+            style={{ background:'var(--surface)', border:'0.5px solid var(--line)', color:'var(--ink)' }}>
             <option value="">Select a scan</option>
             {scans.map((s: any) => (
               <option key={s.id} value={s.id}>{s.target} — {new Date(s.created_at).toLocaleDateString()}</option>
@@ -64,27 +65,27 @@ export default function KillChainPage() {
 
       {!effectiveScan ? (
         <div className="flex h-64 items-center justify-center rounded-lg"
-          style={{ background:'#F7F3EB', border:'0.5px solid #CBBFA4' }}>
-          <p className="text-sm" style={{ color:'#79806F' }}>Select a completed scan to view kill chain analysis</p>
+          style={{ background:'var(--surface)', border:'0.5px solid var(--line)' }}>
+          <p className="text-sm" style={{ color:'var(--ink-faint)' }}>Select a completed scan to view kill chain analysis</p>
         </div>
       ) : isLoading ? (
         <div className="flex h-64 items-center justify-center">
           <div className="h-8 w-8 rounded-full border-2 animate-spin"
-            style={{ borderColor:'#B0472C', borderTopColor:'transparent' }} />
+            style={{ borderColor:'var(--accent)', borderTopColor:'transparent' }} />
         </div>
       ) : report && (
         <>
           {/* Stat cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label:'Total findings', value:report.total_findings, color:'#B08814' },
-              { label:'Exposed phases', value:`${report.exposed_phases}/7`, color:'#9C2B1B' },
+              { label:'Total findings', value:report.total_findings, color:'var(--ink)' },
+              { label:'Exposed phases', value:`${report.exposed_phases}/7`, color:'var(--crit)' },
               { label:'Furthest phase', value:report.highest_phase_name, color:heatColor((report.highest_phase/7)*100) },
-              { label:'Clean phases', value:7-report.exposed_phases, color:'#3E7A5A' },
+              { label:'Clean phases', value:7-report.exposed_phases, color:'var(--good)' },
             ].map(({ label, value, color }) => (
               <div key={label} className="rounded-lg p-4"
-                style={{ background:'#F7F3EB', border:'0.5px solid #CBBFA4' }}>
-                <p className="text-xs mb-1" style={{ color:'#79806F' }}>{label}</p>
+                style={{ background:'var(--surface)', border:'0.5px solid var(--line)' }}>
+                <p className="text-xs mb-1" style={{ color:'var(--ink-faint)' }}>{label}</p>
                 <p className="text-lg font-bold truncate" style={{ color }}>{value}</p>
               </div>
             ))}
@@ -93,13 +94,13 @@ export default function KillChainPage() {
           {/* Highest phase warning */}
           {report.highest_phase >= 3 && (
             <div className="rounded-lg p-4 flex items-start gap-3"
-              style={{ background:'#9C2B1B22', border:'0.5px solid #9C2B1B' }}>
-              <Shield className="h-5 w-5 shrink-0 mt-0.5" style={{ color:'#9C2B1B' }} />
+              style={{ background:'var(--crit-wash)', border:'0.5px solid var(--crit)' }}>
+              <Shield className="h-5 w-5 shrink-0 mt-0.5" style={{ color:'var(--crit)' }} />
               <div>
-                <p className="text-sm font-medium" style={{ color:'#9C2B1B' }}>
+                <p className="text-sm font-medium" style={{ color:'var(--crit)' }}>
                   Attacker progression reaches Phase {report.highest_phase}: {report.highest_phase_name}
                 </p>
-                <p className="text-xs mt-0.5" style={{ color:'#9C2B1B' }}>
+                <p className="text-xs mt-0.5" style={{ color:'var(--crit)' }}>
                   Remediate earliest exposed phases first to break the kill chain before exploitation.
                 </p>
               </div>
@@ -112,13 +113,13 @@ export default function KillChainPage() {
               <button key={p.id} onClick={() => setActivePhase(prev => prev === p.id ? null : p.id)}
                 className="flex flex-col items-center gap-1 rounded-lg p-3 transition-all text-center"
                 style={{
-                  background: activePhase === p.id ? '#B0472C20' : '#F7F3EB',
-                  border: `0.5px solid ${activePhase === p.id ? '#B0472C' : p.count > 0 ? heatColor(p.heat_pct)+'44' : '#CBBFA4'}`,
+                  background: activePhase === p.id ? 'var(--accent-weak)' : 'var(--surface)',
+                  border: `0.5px solid ${activePhase === p.id ? 'var(--accent)' : p.count > 0 ? tint(heatColor(p.heat_pct), 27) : 'var(--line)'}`,
                 }}>
-                <span className="text-xs" style={{ color:'#79806F' }}>Phase {p.phase}</span>
+                <span className="text-xs" style={{ color:'var(--ink-faint)' }}>Phase {p.phase}</span>
                 <span className="text-lg">{PHASE_ICONS[p.phase-1]}</span>
-                <span className="text-[10px] font-medium leading-tight" style={{ color:'#79806F' }}>{p.name}</span>
-                <span className="text-base font-bold" style={{ color: p.count > 0 ? heatColor(p.heat_pct) : '#B4A788' }}>
+                <span className="text-[10px] font-medium leading-tight" style={{ color:'var(--ink-faint)' }}>{p.name}</span>
+                <span className="text-base font-bold" style={{ color: p.count > 0 ? heatColor(p.heat_pct) : 'var(--line-strong)' }}>
                   {p.count}
                 </span>
               </button>
@@ -128,37 +129,37 @@ export default function KillChainPage() {
           {/* Phase detail */}
           {phase && (
             <div className="rounded-lg p-5 space-y-4"
-              style={{ background:'#F7F3EB', border:`0.5px solid ${heatColor(phase.heat_pct)}44` }}>
+              style={{ background:'var(--surface)', border:`0.5px solid ${tint(heatColor(phase.heat_pct), 27)}` }}>
               <div className="flex items-start gap-3">
                 <div className="rounded-lg p-2.5 text-xl"
-                  style={{ background:`${heatColor(phase.heat_pct)}15` }}>
+                  style={{ background:tint(heatColor(phase.heat_pct), 8) }}>
                   {PHASE_ICONS[phase.phase-1]}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold" style={{ color:'#20261E' }}>
+                  <p className="text-sm font-semibold" style={{ color:'var(--ink)' }}>
                     Phase {phase.phase} — {phase.name}
                   </p>
-                  <p className="text-xs mt-0.5" style={{ color:'#79806F' }}>{phase.description}</p>
+                  <p className="text-xs mt-0.5" style={{ color:'var(--ink-faint)' }}>{phase.description}</p>
                 </div>
                 <span className="ml-auto text-xs rounded-full px-2 py-0.5"
-                  style={{ background:`${heatColor(phase.heat_pct)}22`, color:heatColor(phase.heat_pct) }}>
+                  style={{ background:tint(heatColor(phase.heat_pct), 13), color:heatColor(phase.heat_pct) }}>
                   Heat {phase.heat_pct}%
                 </span>
               </div>
               <div className="rounded-md px-3 py-2.5"
-                style={{ background:'#B0472C20', border:'0.5px solid #B0472C55' }}>
-                <p className="text-xs font-medium mb-0.5" style={{ color:'#3E6B72' }}>Defender action</p>
-                <p className="text-xs" style={{ color:'#3E6B72' }}>{phase.defender_action}</p>
+                style={{ background:'var(--accent-weak)', border:'0.5px solid var(--accent-weak-2)' }}>
+                <p className="text-xs font-medium mb-0.5" style={{ color:'var(--accent-text)' }}>Defender action</p>
+                <p className="text-xs" style={{ color:'var(--ink-soft)' }}>{phase.defender_action}</p>
               </div>
               <div className="space-y-2">
                 {phase.findings.map((f: any, i: number) => (
                   <div key={i} className="flex items-center gap-3 rounded-md px-3 py-2"
-                    style={{ background:'#DED6C0', border:'0.5px solid #CBBFA4' }}>
+                    style={{ background:'var(--ground)', border:'0.5px solid var(--line)' }}>
                     <span className="text-xs font-medium rounded-full px-2 py-0.5 shrink-0"
-                      style={{ background:`${severityColor(f.severity)}22`, color:severityColor(f.severity) }}>
+                      style={severityChip(f.severity)}>
                       {f.severity}
                     </span>
-                    <p className="text-xs" style={{ color:'#464D42' }}>{f.title}</p>
+                    <p className="text-xs" style={{ color:'var(--ink-soft)' }}>{f.title}</p>
                   </div>
                 ))}
               </div>
@@ -166,14 +167,13 @@ export default function KillChainPage() {
           )}
 
           {/* Bar chart */}
-          <div className="rounded-lg p-5" style={{ background:'#F7F3EB', border:'0.5px solid #CBBFA4' }}>
-            <p className="text-sm font-medium mb-4" style={{ color:'#20261E' }}>Findings by phase</p>
+          <div className="rounded-lg p-5" style={{ background:'var(--surface)', border:'0.5px solid var(--line)' }}>
+            <p className="text-sm font-medium mb-4" style={{ color:'var(--ink)' }}>Findings by phase</p>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={report.bar_data ?? []} margin={{ left:0, right:10 }}>
-                <XAxis dataKey="phase" tick={{ fill:'#79806F', fontSize:10 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill:'#79806F', fontSize:11 }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background:'#DED6C0', border:'1px solid #CBBFA4', borderRadius:8 }}
-                  labelStyle={{ color:'#79806F' }} itemStyle={{ color:'#3E6B72' }} />
+                <XAxis dataKey="phase" tick={{ fill:'var(--ink-faint)', fontSize:10 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill:'var(--ink-faint)', fontSize:11 }} axisLine={false} tickLine={false} />
+                <Tooltip {...CHART_TOOLTIP} cursor={{ fill:'var(--hover-wash)' }} />
                 <Bar dataKey="count" name="Findings" radius={[4,4,0,0]} barSize={28}>
                   {(report.bar_data ?? []).map((entry: any, i: number) => (
                     <Cell key={i} fill={heatColor(entry.heat)} />

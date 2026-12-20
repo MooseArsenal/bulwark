@@ -1,13 +1,15 @@
 import type { Config } from 'tailwindcss'
 
 const config: Config = {
-  darkMode: 'class',
+  // Dark is opt-in via <html data-theme="dark"> (see public/theme.js).
+  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./src/**/*.{ts,tsx,mdx}'],
   theme: {
     extend: {
       colors: {
-        /* ── MooseArsenal / SiegeTower brand palette ─────────
-           All values reference CSS variables set in theme.css. */
+        /* ── MooseArsenal suite palette ──────────────────────
+           All values reference CSS variables set in src/styles/theme.css,
+           so every utility follows light and dark. */
         ground:       'var(--ground)',
         'ground-2':   'var(--ground-2)',
         surface:      'var(--surface)',
@@ -20,11 +22,26 @@ const config: Config = {
         'line-strong':'var(--line-strong)',
         terracotta:   'var(--accent)',
         'terracotta-deep': 'var(--accent-deep)',
+        'accent-weak':   'var(--accent-weak)',
+        'accent-weak-2': 'var(--accent-weak-2)',
+        'accent-text':   'var(--accent-text)',
+        'on-accent':     'var(--on-accent)',
         azure:        'var(--azure)',
         brass:        'var(--brass)',
+        'brass-weak': 'var(--brass-weak)',
         good:         'var(--good)',
         warn:         'var(--warn)',
         crit:         'var(--crit)',
+
+        /* Severity scale: solid chip + white text, same in light and dark */
+        sev: {
+          critical: 'var(--sev-critical)',
+          high:     'var(--sev-high)',
+          medium:   'var(--sev-medium)',
+          low:      'var(--sev-low)',
+          info:     'var(--sev-info)',
+          pass:     'var(--sev-pass)',
+        },
 
         /* ── shadcn/ui HSL variables (kept for downstream compat) ─ */
         background: 'hsl(var(--background))',
@@ -58,18 +75,20 @@ const config: Config = {
         },
       },
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        xl: 'var(--radius)',        /* nothing rounder than a card */
+        lg: 'var(--radius)',        /* 10px: cards, panels */
+        md: 'var(--radius-sm)',     /* 7px: chips, inputs */
+        sm: '5px',
+        btn: 'var(--radius-btn)',   /* 9px: buttons */
       },
       fontFamily: {
-        sans:    ['var(--font-plex-sans)', 'IBM Plex Sans', 'system-ui', 'sans-serif'],
-        display: ['var(--font-fraunces)',  'Fraunces', 'Georgia', 'serif'],
-        mono:    ['var(--font-plex-mono)', 'IBM Plex Mono', 'ui-monospace', 'monospace'],
+        sans:    ['var(--sans)'],
+        display: ['var(--display)'],
+        mono:    ['var(--mono)'],
       },
       boxShadow: {
-        'siege':      '0 1px 2px rgba(36,42,34,.11), 0 12px 26px -14px rgba(36,42,34,.34)',
-        'siege-lift': '0 3px 7px rgba(36,42,34,.14), 0 24px 48px -20px rgba(36,42,34,.40)',
+        'siege':      'var(--shadow)',
+        'siege-lift': 'var(--shadow-lift)',
       },
       keyframes: {
         'fade-in': {

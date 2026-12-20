@@ -1,58 +1,56 @@
-/* MooseArsenal shared theme (SiegeTower palette + fonts) */
+/* MooseArsenal suite theme: palette tokens (light + dark) and font stacks */
 @import "../styles/theme.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Map shadcn/ui's HSL tokens onto our SiegeTower colour tokens so
-   any component that still speaks in bg-background / text-foreground
-   picks up the parchment palette without touching its code. */
+/* shadcn/ui's HSL tokens mapped onto the suite palette, so a component that
+   speaks bg-background / text-foreground follows the theme, light and dark.
+   shadcn convention is `H S% L%` (no hsl()). */
 @layer base {
   :root {
-    /* HSL forms of the palette — shadcn convention is `H S% L%` (no hsl()) */
-    --background:              41 26% 81%;    /* #DED6C0 ground */
-    --foreground:              90  13% 13%;   /* #20261E ink */
-    --card:                    39 45% 94%;    /* #F7F3EB surface */
-    --card-foreground:         90  13% 13%;
-    --popover:                 39 45% 94%;
-    --popover-foreground:      90  13% 13%;
-    --border:                  40 27% 72%;    /* #CBBFA4 line */
-    --input:                   40 27% 72%;
+    --background:              44 31% 81%;    /* #DED6C0 ground */
+    --foreground:              105 12% 13%;   /* #20261E ink */
+    --card:                    40 43% 95%;    /* #F7F3EB surface */
+    --card-foreground:         105 12% 13%;
+    --popover:                 40 43% 95%;
+    --popover-foreground:      105 12% 13%;
+    --border:                  42 27% 72%;    /* #CBBFA4 line */
+    --input:                   42 23% 62%;    /* #B4A788 line-strong */
     --primary:                 12 60% 43%;    /* #B0472C accent */
-    --primary-foreground:      39 45% 94%;
-    --secondary:               41 26% 81%;
-    --secondary-foreground:    90  13% 13%;
-    --muted:                   40 27% 82%;
-    --muted-foreground:        90   6% 47%;   /* #79806F ink-faint */
-    --accent:                  12 60% 43%;
-    --accent-foreground:       39 45% 94%;
-    --destructive:              5 71% 36%;    /* #9C2B1B crit */
-    --destructive-foreground:  39 45% 94%;
+    --primary-foreground:      40 43% 95%;
+    --secondary:               43 32% 89%;    /* #ECE7DA surface-2 */
+    --secondary-foreground:    105 12% 13%;
+    --muted:                   43 32% 89%;
+    --muted-foreground:        85 7% 47%;     /* #79806F ink-faint */
+    --accent:                  25 46% 89%;    /* #F0E1D6 accent-weak */
+    --accent-foreground:       12 63% 34%;    /* #8C3620 accent-deep */
+    --destructive:             7 70% 36%;     /* #9C2B1B crit */
+    --destructive-foreground:  40 43% 95%;
     --ring:                    12 60% 43%;
-    --radius: 0.6rem;
   }
 
-  /* Dark class is retained for compatibility but resolves to the same
-     palette; the product is now light-mode only. */
-  .dark {
-    --background:              41 26% 81%;
-    --foreground:              90  13% 13%;
-    --card:                    39 45% 94%;
-    --card-foreground:         90  13% 13%;
-    --border:                  40 27% 72%;
-    --input:                   40 27% 72%;
-    --primary:                 12 60% 43%;
-    --primary-foreground:      39 45% 94%;
-    --secondary:               41 26% 81%;
-    --secondary-foreground:    90  13% 13%;
-    --muted:                   40 27% 82%;
-    --muted-foreground:        90   6% 47%;
-    --accent:                  12 60% 43%;
-    --accent-foreground:       39 45% 94%;
-    --destructive:              5 71% 36%;
-    --destructive-foreground:  39 45% 94%;
-    --ring:                    12 60% 43%;
+  :root[data-theme="dark"] {
+    --background:              210 18% 9%;    /* #12161A ground */
+    --foreground:              45 28% 89%;    /* #EAE6DA ink */
+    --card:                    212 18% 14%;   /* #1E242B surface */
+    --card-foreground:         45 28% 89%;
+    --popover:                 212 18% 14%;
+    --popover-foreground:      45 28% 89%;
+    --border:                  208 13% 23%;   /* #333B42 line */
+    --input:                   208 12% 31%;   /* #465059 line-strong */
+    --primary:                 13 58% 56%;    /* #D06A4E accent */
+    --primary-foreground:      40 43% 95%;
+    --secondary:               210 15% 18%;   /* #272E35 surface-2 */
+    --secondary-foreground:    45 28% 89%;
+    --muted:                   210 15% 18%;
+    --muted-foreground:        92 5% 50%;     /* #7E8578 ink-faint */
+    --accent:                  19 22% 14%;    /* #2C211C accent-weak */
+    --accent-foreground:       13 58% 56%;
+    --destructive:             5 60% 56%;     /* #D2564A crit */
+    --destructive-foreground:  210 18% 9%;
+    --ring:                    13 58% 56%;
   }
 }
 
@@ -66,7 +64,8 @@
     font-size: 15px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
-    background: linear-gradient(180deg, var(--surface) 0%, var(--ground) 100%);
+    background: var(--body-bg);
+    background-color: var(--ground);
     background-attachment: fixed;
     min-height: 100vh;
     margin: 0;
@@ -93,20 +92,35 @@
   ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
 }
 
-/* ── Severity utilities ────────────────────────────── */
-.sev-critical { color: var(--crit); }
-.sev-high     { color: var(--accent-deep); }
-.sev-medium   { color: var(--warn); }
-.sev-low      { color: var(--good); }
-.sev-info     { color: var(--azure); }
-.sev-pass     { color: var(--ink-faint); }
+/* ── Severity ─────────────────────────────────────
+   Five distinct levels plus pass. Chips are solid with white text and look
+   the same in light and dark (suite contract). */
+.sev-critical { color: var(--sev-critical); }
+.sev-high     { color: var(--sev-high); }
+.sev-medium   { color: var(--sev-medium); }
+.sev-low      { color: var(--sev-low); }
+.sev-info     { color: var(--sev-info); }
+.sev-pass     { color: var(--sev-pass); }
 
-.badge-critical { background: var(--sev-critical-wash); color: var(--crit);         border-color: var(--crit); }
-.badge-high     { background: var(--sev-high-wash);     color: var(--accent-deep);  border-color: var(--accent-deep); }
-.badge-medium   { background: var(--sev-medium-wash);   color: var(--warn);         border-color: var(--warn); }
-.badge-low      { background: var(--sev-low-wash);      color: var(--good);         border-color: var(--good); }
-.badge-info     { background: var(--sev-info-wash);     color: var(--azure);        border-color: var(--azure); }
-.badge-pass     { background: var(--sev-pass-wash);     color: var(--ink-faint);    border-color: var(--line); }
+.badge-critical, .badge-high, .badge-medium,
+.badge-low, .badge-info, .badge-pass { color: var(--on-sev); border-color: transparent; }
+.badge-critical { background: var(--sev-critical); }
+.badge-high     { background: var(--sev-high); }
+.badge-medium   { background: var(--sev-medium); }
+.badge-low      { background: var(--sev-low); }
+.badge-info     { background: var(--sev-info); }
+.badge-pass     { background: var(--sev-pass); }
+
+/* ── Buttons / hover ──────────────────────────────── */
+.btn-accent {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-btn);
+  transition: background-color .15s ease;
+}
+.btn-accent:hover:not(:disabled) { background: var(--accent-deep); }
+.hover-wash { transition: background-color .15s ease; }
+.hover-wash:hover { background-color: var(--hover-wash); }
 
 /* ── Cards / surfaces ─────────────────────────────── */
 .bulwark-card {
@@ -129,7 +143,7 @@
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--accent-deep);
+  color: var(--accent-text);
 }
 .mono  { font-family: var(--mono); }
 .tnum  { font-variant-numeric: tabular-nums; }
