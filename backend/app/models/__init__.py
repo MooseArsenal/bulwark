@@ -267,7 +267,7 @@ class AssetCredential(Base):
     editing assets never loads the ciphertext — the secret is read only by the
     scan path that actually needs it.
 
-    The secret is encrypted with CREDENTIAL_ENCRYPTION_KEY (see core/secrets.py)
+    The secret is encrypted with BULWARK_CREDENTIAL_ENCRYPTION_KEY (see core/secrets.py)
     and is never returned by the API in any form.
     """
     __tablename__ = "asset_credentials"
@@ -408,6 +408,12 @@ class MitreTechnique(Base):
     mitigations: Mapped[list] = mapped_column(JSONB, default=list)
     url: Mapped[str | None] = mapped_column(String(512))
     is_deprecated: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Revoked techniques are kept, flagged, so an old ID on a stored finding
+    # can still be explained; revoked_by is the replacing technique's ID.
+    is_revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    revoked_by: Mapped[str | None] = mapped_column(String(16))
+    # ATT&CK release the row was synced from (e.g. "20.1").
+    attack_version: Mapped[str | None] = mapped_column(String(16))
     stix_version: Mapped[str | None] = mapped_column(String(32))
     synced_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 

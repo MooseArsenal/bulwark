@@ -21,6 +21,7 @@ settings = get_settings()
 RATE_LIMITS = {
     "scan_launch": (10, 60),     # 10 scan launches per minute
     "auth":        (20, 60),     # 20 auth calls per minute
+    "siege":       (20, 60),     # 20 plan requests per minute (CPU-bound planner)
     "ai":          (10, 60),     # 10 AI assist calls per minute (plus a daily per-org quota)
     "write":       (60, 60),     # 60 writes per minute
     "default":     (120, 60),    # 120 reads per minute
@@ -30,6 +31,11 @@ RATE_LIMITS = {
 def _bucket_for(request: Request) -> str:
     path = request.url.path
     method = request.method
+    # Before the scan-launch rule: /api/scans/{id}/siege/plans starts no scan.
+    if method == "POST" and (
+        path.startswith("/api/siege/") or path.endswith("/siege/plans")
+    ):
+        return "siege"
     if path.startswith("/api/scans") and method == "POST":
         return "scan_launch"
     if path.startswith("/api/assets") and path.endswith("/scan"):
@@ -46,12 +52,14 @@ def _bucket_for(request: Request) -> str:
 def _client_ip(request: Request) -> str:
     # X-Forwarded-For is client-controlled unless a proxy we run rewrites it,
     # so it is ignored by default (otherwise rotating the header defeats every
-    # limit). Behind N trusted proxies set TRUSTED_PROXY_COUNT=N: the client
+    # limit). Behind N trusted proxies set BULWARK_TRUSTED_PROXY_COUNT=N (the
+    # unprefixed TRUSTED_PROXY_COUNT is still read as a fallback): the client
     # address is then the Nth entry from the right — the one our own outermost
     # proxy appended.
     import os
     try:
-        hops = int(os.environ.get("TRUSTED_PROXY_COUNT", "0"))
+        hops = int(os.environ.get("BULWARK_TRUSTED_PROXY_COUNT")
+                   or os.environ.get("TRUSTED_PROXY_COUNT") or "0")
     except ValueError:
         hops = 0
     if hops > 0:
@@ -126,6 +134,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Content-Security-Policy"] = (
             "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         )
+        # API responses carry tenant data and must not be stored by a browser
+        # or an intermediary. A route that sets its own policy keeps it.
+        if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-store"
         if settings.is_production:
             response.headers["Strict-Transport-Security"] = (
                 "max-age=31536000; includeSubDomains; preload"

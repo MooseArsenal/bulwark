@@ -17,7 +17,7 @@ async def lifespan(app: FastAPI):
         logger.warning(
             "bulwark.demo_mode_enabled",
             detail="Scans may return illustrative sample findings for tools that "
-                   "are unavailable. Set DEMO_MODE=false for real assessments.",
+                   "are unavailable. Set BULWARK_DEMO_MODE=false for real assessments.",
         )
     settings.assert_production_safe()
     await run_migrations()
@@ -79,7 +79,7 @@ from app.routers import (
     auth, scans, findings, assets, owasp,
     killchain, osint, compliance, reports,
     schedules, alerts, billing, webhooks, admin, threatintel, credentials,
-    ai,
+    ai, siege,
 )
 
 app.include_router(auth.router,       prefix="/api/auth",       tags=["Auth"])
@@ -102,6 +102,10 @@ app.include_router(credentials.router, prefix="/api/credentials", tags=["Scan Cr
 # sets ANTHROPIC_API_KEY and BULWARK_AI_ENABLED. Importing it does not import
 # the anthropic SDK.
 app.include_router(ai.router,         prefix="/api/ai",         tags=["AI Assist"])
+# Optional: answers 503 until the Siege Tower engine is installed
+# (requirements-siege.txt). Stateless; plans only, nothing is executed.
+# Routes: /api/siege/reference, /api/siege/plans, /api/scans/{id}/siege/plans.
+app.include_router(siege.router,      prefix="/api",            tags=["Siege Tower"])
 
 
 @app.get("/health", tags=["Health"])

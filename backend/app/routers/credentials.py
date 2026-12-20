@@ -124,7 +124,7 @@ async def set_credential(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "Scan credentials are disabled: CREDENTIAL_ENCRYPTION_KEY is not "
+                "Scan credentials are disabled: BULWARK_CREDENTIAL_ENCRYPTION_KEY is not "
                 "configured on the server."
             ),
         )

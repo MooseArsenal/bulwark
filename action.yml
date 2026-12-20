@@ -1,6 +1,6 @@
 name: 'Bulwark DAST Gate'
 description: 'Dynamic security scan of a running application as a CI gate. Fails the build on findings and uploads SARIF to the Security tab.'
-author: 'moose11b'
+author: 'MooseArsenal'
 branding:
   icon: 'shield'
   color: 'blue'

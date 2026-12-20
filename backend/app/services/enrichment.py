@@ -110,7 +110,7 @@ async def _nvd_lookup_many(cve_ids: list[str], max_lookups: int) -> dict[str, fl
             "nvd.lookup_capped",
             unique_cves=len(todo), performed=max_lookups,
             skipped=len(todo) - max_lookups,
-            hint="set NVD_API_KEY to raise the usable rate",
+            hint="set BULWARK_NVD_API_KEY to raise the usable rate",
         )
         todo = todo[:max_lookups]
 

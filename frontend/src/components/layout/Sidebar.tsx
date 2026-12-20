@@ -3,12 +3,13 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  LayoutDashboard, Radar, Target, Shield, ShieldAlert,
+  LayoutDashboard, Radar, Target, ShieldAlert,
   FolderOpen, Clock, Bell, FileText, CheckSquare,
   Settings, ChevronRight, Zap, Eye,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { UserButton } from '@clerk/nextjs'
+import { BulwarkMark } from '@/components/brand/BulwarkMark'
 
 const NAV = [
   { label: 'Dashboard',    href: '/dashboard',            icon: LayoutDashboard },
@@ -33,57 +34,31 @@ export function Sidebar() {
 
   return (
     <aside
-      className="flex w-60 flex-col border-r"
+      className="flex w-60 flex-col z-10"
       style={{
-        background: '#0C1628',
-        borderColor: '#1E3A5F',
+        background: 'var(--sidebar-bg)',
+        backdropFilter: 'saturate(1.1) blur(6px)',
+        WebkitBackdropFilter: 'saturate(1.1) blur(6px)',
+        borderRight: '1px solid var(--line-strong)',
+        boxShadow: '1px 0 0 var(--edge-light) inset',
       }}
     >
-      {/* Logo */}
-      <div
-        className="flex h-14 items-center gap-3 px-4"
-        style={{ borderBottom: '1px solid #1E3A5F' }}
-      >
-        <div
-          className="flex h-8 w-8 items-center justify-center rounded-lg"
-          style={{ background: '#1D4ED8' }}
+      {/* Brand */}
+      <div className="flex h-14 items-center gap-3 border-b border-line px-4">
+        <BulwarkMark size={32} className="shrink-0 shadow-siege rounded-md" />
+        <span
+          className="text-sm font-bold text-ink font-display"
+          style={{ letterSpacing: '0.14em' }}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V6L12 2z"
-              fill="#EFF6FF"
-              fillOpacity=".95"
-            />
-            <path
-              d="M9 12l2 2 4-4"
-              stroke="#1D4ED8"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-        <div>
-          <span
-            className="text-sm font-bold tracking-widest"
-            style={{ color: '#E2E8F0', letterSpacing: '0.1em' }}
-          >
-            BULWARK
-          </span>
-        </div>
+          BULWARK
+        </span>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-3 px-2">
         {NAV.map((item, i) => {
           if ('divider' in item) {
-            return (
-              <div
-                key={i}
-                className="my-2"
-                style={{ height: '1px', background: '#1E3A5F' }}
-              />
-            )
+            return <div key={i} className="my-2 h-px bg-line" />
           }
           const Icon = item.icon
           const active =
@@ -94,20 +69,13 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors',
+                active
+                  ? 'bg-accent-weak text-accent-text font-medium'
+                  : 'text-ink-faint hover:text-ink-soft hover:bg-surface-2',
               )}
-              style={{
-                background: active ? '#1D4ED820' : 'transparent',
-                color: active ? '#60A5FA' : '#94A3B8',
-                fontWeight: active ? 500 : 400,
-              }}
-              onMouseEnter={e => {
-                if (!active) (e.currentTarget as HTMLElement).style.color = '#CBD5E1'
-              }}
-              onMouseLeave={e => {
-                if (!active) (e.currentTarget as HTMLElement).style.color = '#94A3B8'
-              }}
             >
               <Icon className="h-4 w-4 shrink-0" />
               <span className="flex-1">{item.label}</span>
@@ -120,23 +88,17 @@ export function Sidebar() {
       </nav>
 
       {/* Tagline */}
-      <div
-        className="px-4 pb-2 pt-1"
-        style={{ borderTop: '1px solid #1E293B' }}
-      >
-        <p
-          className="text-center text-[10px] tracking-widest uppercase"
-          style={{ color: '#334155' }}
-        >
+      <div className="px-4 pb-2 pt-1">
+        <p className="text-center text-[10px] tracking-widest uppercase text-ink-faint">
           Fortify · Detect · Defend
         </p>
       </div>
 
       {/* User */}
-      <div className="p-3" style={{ borderTop: '1px solid #1E3A5F' }}>
+      <div className="border-t border-line p-3">
         <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
           <UserButton afterSignOutUrl="/sign-in" />
-          <span className="text-xs" style={{ color: '#64748B' }}>Account</span>
+          <span className="text-xs text-ink-faint">Account</span>
         </div>
       </div>
     </aside>

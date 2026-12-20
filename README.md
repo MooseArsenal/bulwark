@@ -4,8 +4,8 @@
 
 Dynamic application security testing (DAST) built to run as a CI/CD pipeline gate. Point it at a running app, get findings mapped to OWASP / MITRE ATT&CK / compliance frameworks, and fail the build when something dangerous ships — with native GitHub Security tab integration via SARIF.
 
-[![CI](https://github.com/moose11b/bulwark/actions/workflows/ci.yml/badge.svg)](https://github.com/moose11b/bulwark/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/moose11b/bulwark?sort=semver)](https://github.com/moose11b/bulwark/releases)
+[![CI](https://github.com/MooseArsenal/bulwark/actions/workflows/ci.yml/badge.svg)](https://github.com/MooseArsenal/bulwark/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MooseArsenal/bulwark?sort=semver)](https://github.com/MooseArsenal/bulwark/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![SARIF](https://img.shields.io/badge/output-SARIF%202.1.0-blue)]()
 
@@ -19,7 +19,7 @@ Add a security gate to any GitHub workflow:
 
 ```yaml
 - name: Bulwark DAST gate
-  uses: moose11b/bulwark@v1
+  uses: MooseArsenal/bulwark@v2
   with:
     target: http://localhost:3000
     allow-private: true   # the app under test runs on the runner itself
@@ -115,6 +115,9 @@ The split is deliberate: the engine is decoupled from storage so it runs in a 3-
 **Engine & CLI:** Python 3.12, async scanners, SARIF 2.1.0 output
 **Platform backend:** FastAPI, SQLAlchemy (async), PostgreSQL, Celery + Redis, Clerk auth
 **Platform frontend:** Next.js 15, React 19, TailwindCSS
+
+The dashboard uses the MooseArsenal suite theme: light by default, with a dark mode toggled from the button in the top bar and remembered in the browser (`localStorage` key `bulwark-theme`). Fonts are bundled with the app; it makes no request to a font CDN.
+
 **Scanners:** Nmap, Nikto, Nuclei, plus native TLS/header/DNS/exposure modules
 **Packaging:** Docker, GitHub Actions (multi-arch builds to GHCR)
 
@@ -134,11 +137,47 @@ The split is deliberate: the engine is decoupled from storage so it runs in a 3-
 ## Running the full platform
 
 ```bash
-cp .env.example .env     # add your Clerk keys (see .env.example)
+cp .env.example .env     # set the passwords and your Clerk keys (see below)
 docker compose up --build
 # dashboard -> http://localhost:3001
 # API docs  -> http://localhost:8000/docs
 ```
+
+There are no default passwords. Compose stops with a message until
+`POSTGRES_PASSWORD` and `REDIS_PASSWORD` are set in `.env`; generate each with
+`openssl rand -hex 24` and paste the same value into the matching
+`BULWARK_DATABASE_URL` / `BULWARK_REDIS_URL` / `BULWARK_CELERY_*` URLs.
+
+**Ports.** API `8000`, dashboard `3001`. Compose publishes both, and Postgres,
+Redis and Flower, on `127.0.0.1` only. To reach the API and dashboard from
+another machine, put a TLS-terminating reverse proxy in front and set
+`BULWARK_BIND_ADDRESS`; the datastores stay on loopback regardless.
+
+### Configuration names
+
+Every Bulwark-owned setting is `BULWARK_<NAME>` (`BULWARK_SECRET_KEY`,
+`BULWARK_DATABASE_URL`, `BULWARK_REDIS_URL`, `BULWARK_SMTP_*`, `BULWARK_OIDC_*`,
+...). The older unprefixed names (`SECRET_KEY`, `DATABASE_URL`, ...) are still
+read as a fallback, so an existing `.env` keeps working; at start-up the API
+logs one warning listing the names to rename (names only, never values). When
+both spellings are set, the `BULWARK_` one wins.
+
+Names defined by someone else keep their spelling: `ANTHROPIC_API_KEY`, Clerk's
+`CLERK_*` and `NEXT_PUBLIC_*`, the Postgres image's `POSTGRES_*`, and ngrok's
+`NGROK_*`. `REDIS_PASSWORD` is read only by compose.
+
+### ATT&CK data
+
+Technique names, tactics and kill-chain mapping come from MITRE's live
+Enterprise ATT&CK STIX bundle
+(`raw.githubusercontent.com/mitre-attack/attack-stix-data`), synced daily by the
+worker: https only, that host only, no redirects, 60 s timeout, 120 MB cap.
+Revoked and deprecated techniques are kept and flagged, with the ID that
+replaced them, and `GET /api/threat-intel/status` reports the ATT&CK version in
+use. A snapshot of the index ships in the repository and answers lookups until
+the first sync or when the network is unavailable; `BULWARK_ATTACK_OFFLINE=1`
+disables fetching altogether. Maintainers refresh the snapshot with
+`python -m app.services.threat_intel.attack_index`.
 
 ---
 
@@ -150,10 +189,60 @@ trust.
 
 - **Clerk** (default): set `CLERK_PUBLISHABLE_KEY`; the trusted issuer is
   derived from it, or set `CLERK_ISSUER` to override.
-- **Self-hosted OIDC**: set `OIDC_ISSUER` (and `OIDC_CLIENT_ID`) to use your
+- **Self-hosted OIDC**: set `BULWARK_OIDC_ISSUER` (and `BULWARK_OIDC_CLIENT_ID`) to use your
   own provider — Keycloak, Authentik, Authelia, or any OIDC-compliant IdP.
-  With `OIDC_AUTO_PROVISION=true`, a user is created on first valid login; the
+  With `BULWARK_OIDC_AUTO_PROVISION=true`, a user is created on first valid login; the
   first user into the default organisation becomes its admin.
+
+Bulwark stores no passwords: sign-in is always delegated to Clerk or your OIDC
+provider, and self-registration is whatever that provider allows (OIDC
+auto-provisioning is off by default).
+
+## Exports and Siege Tower
+
+**JSON export.** `GET /api/reports/scan/{scan_id}/json` returns a completed
+scan in the `bulwark-scan/1` format: a superset of what the CLI writes with
+`--json`. It has a top-level `target`, `format` and `generated_at`, the
+original `scan` object, a `summary`, and every finding in full (title,
+severity, source, CVE/CWE, CVSS/EPSS/KEV, OWASP, kill-chain phase, ATT&CK
+technique, description, evidence, remediation, references, compliance mappings,
+the affected `url`, and tracking fields). Anything that reads a CLI result
+reads a dashboard export the same way.
+
+**SARIF.** Each result carries its own finding's title at the start of
+`message.text`, a stable `partialFingerprints["bulwarkFindingHash/v1"]`
+(source + CWE + title + location) and its own location where the scanner
+reported one, so an importer cannot merge two different findings that share a
+rule. The CWE is in the rule id and in the rule's tags as
+`external/cwe/cwe-<n>`.
+
+**Siege Tower planning (optional).** [Siege Tower](https://github.com/MooseArsenal/SiegeTower)
+turns a Rules of Engagement into ranked, ATT&CK-mapped attack plans. Bulwark
+can call its planning engine in-process:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/siege/reference` | The engine's vocabulary: objectives, box types, platforms, restrictions, tactics, capabilities, limits |
+| `POST /api/siege/plans` | Plans for a Rules of Engagement (strict, size-bounded body; unknown values are rejected) |
+| `POST /api/scans/{scan_id}/siege/plans` | The same, with that completed scan's findings summarised beside the plan and matched to plan steps by ATT&CK technique |
+
+The engine is an optional dependency, pinned to a commit of the public
+repository in `backend/requirements-siege.txt` (`pip install -r
+requirements-siege.txt`, or build the backend image with `--build-arg
+BULWARK_INSTALL_SIEGE=true`). For a local checkout, set
+`BULWARK_SIEGETOWER_PATH` to the directory containing the `siege_tower`
+package. Without the engine these endpoints return `503` and nothing else
+changes.
+
+These endpoints need the `analyst` role, are scoped to your organisation, and
+are stateless: no plan or rules of engagement is stored, only an audit entry
+saying who asked. The engine plans from the rules of engagement alone; it has
+no input for findings, so a scan adds context next to a plan and does not
+change its ranking. **Nothing is ever executed**: the engine has no network or
+process access, and Bulwark has no code path that runs a step of a plan.
+
+Importing the other way, Siege Tower reads a Bulwark JSON export or SARIF file
+directly.
 
 ## AI assist (optional, off by default)
 
@@ -219,6 +308,19 @@ docker compose exec backend alembic upgrade head
 
 Take a database backup before upgrading, as with any schema change.
 
+Upgrading from v2.1.1 or earlier:
+
+- Setting names gained a `BULWARK_` prefix. Your existing `.env` keeps working;
+  rename at your convenience (the start-up warning lists what to rename).
+- Compose no longer falls back to the password `changeme`. If your `.env` does
+  not set `POSTGRES_PASSWORD` and `REDIS_PASSWORD`, set them to the values your
+  existing volumes were created with before `docker compose up`.
+- Compose now publishes the API and dashboard on `127.0.0.1`. Set
+  `BULWARK_BIND_ADDRESS` if you relied on reaching them from another machine.
+- The default allowed origin is `http://localhost:3001`, the dashboard's port.
+- The ATT&CK sync now reads `mitre-attack/attack-stix-data` and adds three
+  columns to `mitre_techniques` (applied automatically).
+
 ## Responsible use
 
 Only scan systems you own or are explicitly authorised to test. Unauthorised scanning may be illegal. Bulwark blocks internal/loopback/metadata addresses by default, but you are responsible for having permission to scan any target.
@@ -226,6 +328,11 @@ Only scan systems you own or are explicitly authorised to test. Unauthorised sca
 **On compliance:** control mappings show which framework controls a finding is *relevant to*. They aid remediation prioritisation and are **not** a compliance assessment, audit, or attestation.
 
 ---
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability and for the
+platform's security baseline.
 
 ## License
 

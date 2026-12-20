@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
-import { formatRelative, riskColor, severityColor } from '@/lib/utils'
+import { formatRelative, riskColor, severityChip, severityInk, tint } from '@/lib/utils'
 import {
   Shield, Target, ShieldAlert, CheckSquare,
   FileText, ExternalLink, ChevronLeft, Clock, Zap,
@@ -13,25 +13,20 @@ import {
 
 const SEV_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO', 'PASS']
 
-const SEV_BG: Record<string, string> = {
-  CRITICAL: '#7F1D1D33', HIGH: '#7C2D1233',
-  MEDIUM: '#71360233', LOW: '#14532D33', INFO: '#1E3A5F33',
-}
-
 function ProgressBar({ scan }: { scan: any }) {
   const pct = scan.progress ?? 0
   const isRunning = scan.status === 'running'
-  const color = scan.status === 'failed' ? '#FCA5A5' : scan.status === 'completed' ? '#86EFAC' : '#60A5FA'
+  const color = scan.status === 'failed' ? 'var(--crit)' : scan.status === 'completed' ? 'var(--good)' : 'var(--azure)'
 
   return (
-    <div className="rounded-lg p-5" style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}>
+    <div className="rounded-lg p-5" style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>
+        <p className="text-sm font-medium" style={{ color: 'var(--ink)' }}>
           {scan.progress_message ?? 'Initialising...'}
         </p>
         <span className="text-sm font-bold" style={{ color }}>{pct}%</span>
       </div>
-      <div className="h-2 rounded-full overflow-hidden" style={{ background: '#0F172A' }}>
+      <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--ground)' }}>
         <div
           className={`h-2 rounded-full transition-all duration-500 ${isRunning ? 'animate-pulse' : ''}`}
           style={{ width: `${pct}%`, background: color }}
@@ -116,7 +111,7 @@ export default function ScanDetailPage() {
     return (
       <div className="flex h-64 items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-t-transparent animate-spin"
-          style={{ borderColor: '#1D4ED8', borderTopColor: 'transparent' }} />
+          style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
       </div>
     )
   }
@@ -130,18 +125,18 @@ export default function ScanDetailPage() {
       {/* Back + header */}
       <div>
         <Link href="/dashboard/scans" className="flex items-center gap-1 text-xs mb-3"
-          style={{ color: '#475569' }}>
+          style={{ color: 'var(--ink-faint)' }}>
           <ChevronLeft className="h-3 w-3" /> All scans
         </Link>
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-lg font-semibold" style={{ color: '#E2E8F0' }}>{scan.target}</h1>
+            <h1 className="text-lg font-semibold" style={{ color: 'var(--ink)' }}>{scan.target}</h1>
             <div className="flex items-center gap-3 mt-1 flex-wrap">
               <span className="text-xs rounded-full px-2 py-0.5 capitalize"
-                style={{ background: '#1E3A5F', color: '#94A3B8' }}>
+                style={{ background: 'var(--line)', color: 'var(--ink-faint)' }}>
                 {scan.scan_type}
               </span>
-              <span className="text-xs" style={{ color: '#475569' }}>
+              <span className="text-xs" style={{ color: 'var(--ink-faint)' }}>
                 {formatRelative(scan.created_at)}
               </span>
             </div>
@@ -151,7 +146,7 @@ export default function ScanDetailPage() {
               <p className="text-3xl font-bold" style={{ color: riskColor(scan.risk_score) }}>
                 {Math.round(scan.risk_score)}
               </p>
-              <p className="text-xs" style={{ color: '#475569' }}>risk score</p>
+              <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>risk score</p>
             </div>
           )}
         </div>
@@ -164,9 +159,9 @@ export default function ScanDetailPage() {
       {scan.status === 'completed' && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {SEV_ORDER.filter(s => s !== 'PASS').map(sev => (
-            <div key={sev} className="rounded-lg p-4" style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}>
-              <p className="text-xs mb-1" style={{ color: '#475569' }}>{sev}</p>
-              <p className="text-2xl font-bold" style={{ color: severityColor(sev) }}>
+            <div key={sev} className="rounded-lg p-4" style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}>
+              <p className="text-xs mb-1" style={{ color: 'var(--ink-faint)' }}>{sev}</p>
+              <p className="text-2xl font-bold" style={{ color: severityInk(sev) }}>
                 {scan.finding_counts?.[sev] ?? 0}
               </p>
             </div>
@@ -178,19 +173,19 @@ export default function ScanDetailPage() {
       {scan.status === 'completed' && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { label: 'Kill Chain',   href: `/dashboard/killchain?scan=${id}`, icon: Target,      color: '#FCA5A5' },
-            { label: 'OWASP Top 10', href: `/dashboard/owasp?scan=${id}`,     icon: ShieldAlert, color: '#FDBA74' },
-            { label: 'Compliance',   href: `/dashboard/compliance?scan=${id}`, icon: CheckSquare, color: '#86EFAC' },
-            { label: 'Report',       href: `/dashboard/reports?scan=${id}`,   icon: FileText,    color: '#93C5FD' },
+            { label: 'Kill Chain',   href: `/dashboard/killchain?scan=${id}`, icon: Target,      color: 'var(--accent)' },
+            { label: 'OWASP Top 10', href: `/dashboard/owasp?scan=${id}`,     icon: ShieldAlert, color: 'var(--brass)' },
+            { label: 'Compliance',   href: `/dashboard/compliance?scan=${id}`, icon: CheckSquare, color: 'var(--good)' },
+            { label: 'Report',       href: `/dashboard/reports?scan=${id}`,   icon: FileText,    color: 'var(--azure)' },
           ].map(({ label, href, icon: Icon, color }) => (
             <Link key={label} href={href}
-              className="flex items-center gap-2.5 rounded-lg p-3 transition-colors hover:bg-white/[.02]"
-              style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}>
-              <div className="rounded-md p-1.5" style={{ background: `${color}15` }}>
+              className="flex items-center gap-2.5 rounded-lg p-3 transition-colors hover-wash"
+              style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}>
+              <div className="rounded-md p-1.5" style={{ background: tint(color, 8) }}>
                 <Icon className="h-4 w-4" style={{ color }} />
               </div>
-              <span className="text-sm font-medium" style={{ color: '#CBD5E1' }}>{label}</span>
-              <ExternalLink className="h-3.5 w-3.5 ml-auto" style={{ color: '#334155' }} />
+              <span className="text-sm font-medium" style={{ color: 'var(--ink-soft)' }}>{label}</span>
+              <ExternalLink className="h-3.5 w-3.5 ml-auto" style={{ color: 'var(--line-strong)' }} />
             </Link>
           ))}
         </div>
@@ -198,10 +193,10 @@ export default function ScanDetailPage() {
 
       {/* Findings */}
       {scan.status === 'completed' && (
-        <div className="rounded-lg overflow-hidden" style={{ border: '0.5px solid #1E3A5F' }}>
+        <div className="rounded-lg overflow-hidden" style={{ border: '0.5px solid var(--line)' }}>
           <div className="flex items-center justify-between px-4 py-3"
-            style={{ background: '#0C1628', borderBottom: '0.5px solid #1E3A5F' }}>
-            <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>
+            style={{ background: 'var(--ground)', borderBottom: '0.5px solid var(--line)' }}>
+            <p className="text-sm font-medium" style={{ color: 'var(--ink)' }}>
               Findings ({totalFindings})
             </p>
             <div className="flex gap-1.5">
@@ -209,8 +204,8 @@ export default function ScanDetailPage() {
                 <button key={s} onClick={() => setSevFilter(s)}
                   className="rounded-full px-2.5 py-0.5 text-xs capitalize transition-colors"
                   style={{
-                    background: sevFilter === s ? '#1D4ED8' : '#1E293B',
-                    color: sevFilter === s ? '#EFF6FF' : '#475569',
+                    background: sevFilter === s ? 'var(--accent)' : 'var(--surface)',
+                    color: sevFilter === s ? 'var(--on-accent)' : 'var(--ink-faint)',
                   }}>
                   {s}
                 </button>
@@ -219,9 +214,9 @@ export default function ScanDetailPage() {
           </div>
 
           {(findings ?? []).length === 0 ? (
-            <div className="flex flex-col items-center py-12 gap-2" style={{ background: '#1E293B' }}>
-              <Shield className="h-8 w-8" style={{ color: '#14532D' }} />
-              <p className="text-sm" style={{ color: '#86EFAC' }}>
+            <div className="flex flex-col items-center py-12 gap-2" style={{ background: 'var(--surface)' }}>
+              <Shield className="h-8 w-8" style={{ color: 'var(--good)' }} />
+              <p className="text-sm" style={{ color: 'var(--good)' }}>
                 {sevFilter === 'all' ? 'No findings' : `No ${sevFilter} findings`}
               </p>
             </div>
@@ -229,41 +224,41 @@ export default function ScanDetailPage() {
             <div>
               {(findings ?? []).map((f: any, i: number) => (
                 <div key={f.id}
-                  className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[.02]"
-                  style={{ background: '#1E293B', borderTop: i > 0 ? '0.5px solid #1E3A5F' : undefined }}>
+                  className="flex items-start gap-3 px-4 py-3 transition-colors hover-wash"
+                  style={{ background: 'var(--surface)', borderTop: i > 0 ? '0.5px solid var(--line)' : undefined }}>
                   <span className="text-xs font-medium rounded-full px-2 py-0.5 shrink-0 mt-0.5"
-                    style={{ background: SEV_BG[f.severity], color: severityColor(f.severity) }}>
+                    style={severityChip(f.severity)}>
                     {f.severity}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>{f.title}</p>
+                    <p className="text-sm font-medium" style={{ color: 'var(--ink)' }}>{f.title}</p>
                     {f.description && (
-                      <p className="text-xs mt-0.5 line-clamp-2" style={{ color: '#64748B' }}>
+                      <p className="text-xs mt-0.5 line-clamp-2" style={{ color: 'var(--ink-faint)' }}>
                         {f.description}
                       </p>
                     )}
                     <div className="flex items-center gap-3 mt-1.5 flex-wrap">
                       {f.cvss_score > 0 && (
-                        <span className="text-xs" style={{ color: '#475569' }}>
+                        <span className="text-xs" style={{ color: 'var(--ink-faint)' }}>
                           CVSS {f.cvss_score.toFixed(1)}
                         </span>
                       )}
                       {f.is_in_kev && (
                         <span className="text-xs font-medium rounded px-1.5 py-0.5"
-                          style={{ background: '#7F1D1D33', color: '#FCA5A5' }}>
+                          style={severityChip('CRITICAL')}>
                           CISA KEV
                         </span>
                       )}
                       {f.owasp_category && (
-                        <span className="text-xs" style={{ color: '#475569' }}>
+                        <span className="text-xs" style={{ color: 'var(--ink-faint)' }}>
                           {f.owasp_category}
                         </span>
                       )}
-                      <span className="text-xs" style={{ color: '#334155' }}>{f.source}</span>
+                      <span className="text-xs" style={{ color: 'var(--line-strong)' }}>{f.source}</span>
                     </div>
                     {f.remediation && (
                       <p className="text-xs mt-2 rounded px-2 py-1.5"
-                        style={{ background: '#0F172A', color: '#94A3B8', border: '0.5px solid #1E3A5F' }}>
+                        style={{ background: 'var(--ground)', color: 'var(--ink-faint)', border: '0.5px solid var(--line)' }}>
                         {f.remediation}
                       </p>
                     )}
@@ -271,7 +266,7 @@ export default function ScanDetailPage() {
                   {f.cve_id?.startsWith('CVE-') && (
                     <a href={`https://nvd.nist.gov/vuln/detail/${f.cve_id}`}
                       target="_blank" rel="noopener noreferrer" className="shrink-0 mt-0.5">
-                      <ExternalLink className="h-3.5 w-3.5" style={{ color: '#475569' }} />
+                      <ExternalLink className="h-3.5 w-3.5" style={{ color: 'var(--ink-faint)' }} />
                     </a>
                   )}
                 </div>
@@ -283,9 +278,9 @@ export default function ScanDetailPage() {
 
       {/* Error state */}
       {scan.status === 'failed' && (
-        <div className="rounded-lg p-4" style={{ background: '#7F1D1D22', border: '0.5px solid #7F1D1D55' }}>
-          <p className="text-sm font-medium" style={{ color: '#FCA5A5' }}>Scan failed</p>
-          <p className="text-xs mt-1" style={{ color: '#F87171' }}>{scan.error_message}</p>
+        <div className="rounded-lg p-4" style={{ background: 'var(--crit-wash)', border: '0.5px solid var(--crit)' }}>
+          <p className="text-sm font-medium" style={{ color: 'var(--crit)' }}>Scan failed</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--crit)' }}>{scan.error_message}</p>
         </div>
       )}
     </div>

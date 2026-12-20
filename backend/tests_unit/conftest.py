@@ -205,3 +205,27 @@ def finding(**overrides) -> dict:
 
 def ns(**kw):
     return SimpleNamespace(**kw)
+
+
+# ── Siege Tower engine (optional dependency) ─────────────────────
+
+@pytest.fixture
+def siege_engine():
+    """The real engine, from the installed package or BULWARK_SIEGETOWER_PATH.
+
+    Tests that need it skip cleanly when it is not available.
+    """
+    from app.services import siege_adapter
+    if not siege_adapter.engine_available() and not siege_adapter.reload_engine():
+        pytest.skip("siege_tower engine not installed (set BULWARK_SIEGETOWER_PATH)")
+    return siege_adapter
+
+
+@pytest.fixture
+def no_siege_engine(monkeypatch):
+    """The state of a deployment without the optional engine."""
+    from app.services import siege_adapter
+    monkeypatch.setattr(siege_adapter, "_ENGINE", None)
+    monkeypatch.setattr(siege_adapter, "ENGINE_AVAILABLE", False)
+    monkeypatch.setattr(siege_adapter, "ENGINE_VERSION", None)
+    return siege_adapter

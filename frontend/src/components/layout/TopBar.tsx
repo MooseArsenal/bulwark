@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import { Search, Shield } from 'lucide-react'
+import { ThemeToggle } from '@/components/layout/ThemeToggle'
 
 const PAGE_TITLES: Record<string, { title: string; sub: string }> = {
   '/dashboard':            { title: 'Dashboard',    sub: 'Security posture overview' },
@@ -25,18 +26,21 @@ export function TopBar() {
 
   return (
     <header
-      className="flex h-14 items-center justify-between px-6"
+      className="flex h-14 items-center justify-between px-6 sticky top-0 z-20"
       style={{
-        background: '#0C1628',
-        borderBottom: '1px solid #1E3A5F',
+        background: 'var(--topbar-bg)',
+        backdropFilter: 'saturate(1.15) blur(8px)',
+        WebkitBackdropFilter: 'saturate(1.15) blur(8px)',
+        borderBottom: '1px solid var(--line-strong)',
+        boxShadow: '0 1px 0 var(--edge-light) inset, var(--shadow)',
       }}
     >
       <div>
-        <h1 className="text-sm font-semibold" style={{ color: '#E2E8F0' }}>
+        <h1 className="text-base font-semibold text-ink font-display">
           {meta.title}
         </h1>
         {meta.sub && (
-          <p className="text-xs" style={{ color: '#64748B' }}>
+          <p className="text-xs mt-0.5 text-ink-faint">
             {meta.sub}
           </p>
         )}
@@ -44,20 +48,13 @@ export function TopBar() {
 
       <div className="flex items-center gap-3">
         {/* Search */}
-        <div
-          className="flex items-center gap-2 rounded-md px-3 py-1.5"
-          style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}
-        >
-          <Search className="h-3.5 w-3.5" style={{ color: '#64748B' }} />
+        <div className="flex items-center gap-2 rounded-md border border-line bg-field px-3 py-1.5">
+          <Search className="h-3.5 w-3.5 text-ink-faint" />
           <input
             placeholder="Search findings..."
-            className="w-36 bg-transparent text-xs outline-none placeholder:text-[#475569]"
-            style={{ color: '#E2E8F0' }}
+            className="w-36 bg-transparent text-xs text-ink outline-none placeholder:text-ink-faint"
           />
-          <kbd
-            className="rounded px-1 text-[10px]"
-            style={{ background: '#0F172A', color: '#475569', border: '0.5px solid #1E3A5F' }}
-          >
+          <kbd className="rounded border border-line bg-ground px-1 text-[10px] text-ink-faint">
             ⌘K
           </kbd>
         </div>
@@ -65,13 +62,15 @@ export function TopBar() {
         {/* Shield status indicator */}
         <div
           className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5"
-          style={{ background: '#14532D22', border: '0.5px solid #14532D55' }}
+          style={{ background: 'var(--good-wash)', border: '0.5px solid var(--good)' }}
         >
-          <Shield className="h-3.5 w-3.5" style={{ color: '#86EFAC' }} />
-          <span className="text-xs font-medium" style={{ color: '#86EFAC' }}>
+          <Shield className="h-3.5 w-3.5 text-good" />
+          <span className="text-xs font-medium text-good">
             Defended
           </span>
         </div>
+
+        <ThemeToggle />
       </div>
     </header>
   )

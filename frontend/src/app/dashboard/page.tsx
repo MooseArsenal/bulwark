@@ -7,26 +7,11 @@ import {
   Shield, Radar, AlertTriangle, TrendingUp,
   ChevronRight, Plus, Clock, Zap,
 } from 'lucide-react'
+import { CHART_TOOLTIP, SCAN_STATUS_COLOR, riskColor, severityChip, severityColor, tint } from '@/lib/utils'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip,
   ResponsiveContainer, BarChart, Bar, Cell,
 } from 'recharts'
-
-const SEV_COLOR: Record<string, string> = {
-  CRITICAL: '#FCA5A5',
-  HIGH:     '#FDBA74',
-  MEDIUM:   '#FDE68A',
-  LOW:      '#86EFAC',
-  INFO:     '#93C5FD',
-}
-
-const SEV_BG: Record<string, string> = {
-  CRITICAL: '#7F1D1D33',
-  HIGH:     '#7C2D1233',
-  MEDIUM:   '#71360233',
-  LOW:      '#14532D33',
-  INFO:     '#1E3A5F33',
-}
 
 function StatCard({
   label, value, sub, color, icon: Icon,
@@ -37,14 +22,14 @@ function StatCard({
   return (
     <div
       className="rounded-lg p-5 flex items-start justify-between"
-      style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}
+      style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}
     >
       <div>
-        <p className="text-xs font-medium mb-1" style={{ color: '#64748B' }}>{label}</p>
+        <p className="text-xs font-medium mb-1" style={{ color: 'var(--ink-faint)' }}>{label}</p>
         <p className="text-3xl font-bold" style={{ color }}>{value}</p>
-        {sub && <p className="text-xs mt-1" style={{ color: '#475569' }}>{sub}</p>}
+        {sub && <p className="text-xs mt-1" style={{ color: 'var(--ink-faint)' }}>{sub}</p>}
       </div>
-      <div className="rounded-lg p-2" style={{ background: `${color}15` }}>
+      <div className="rounded-lg p-2" style={{ background: tint(color, 8) }}>
         <Icon className="h-5 w-5" style={{ color }} />
       </div>
     </div>
@@ -52,16 +37,13 @@ function StatCard({
 }
 
 function ScanRow({ scan }: { scan: any }) {
-  const statusColor = {
-    completed: '#86EFAC', running: '#60A5FA',
-    failed: '#FCA5A5', queued: '#FDE68A', cancelled: '#94A3B8',
-  }[scan.status as string] ?? '#94A3B8'
+  const statusColor = SCAN_STATUS_COLOR[scan.status as string] ?? 'var(--ink-faint)'
 
   return (
     <Link
       href={`/dashboard/scans/${scan.id}`}
-      className="flex items-center justify-between rounded-lg px-4 py-3 transition-colors"
-      style={{ background: '#0F172A', border: '0.5px solid #1E3A5F' }}
+      className="flex items-center justify-between rounded-lg px-4 py-3 transition-colors hover:border-line-strong"
+      style={{ background: 'var(--ground)', border: '0.5px solid var(--line)' }}
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
@@ -69,10 +51,10 @@ function ScanRow({ scan }: { scan: any }) {
           style={{ background: statusColor }}
         />
         <div className="min-w-0">
-          <p className="text-sm font-medium truncate" style={{ color: '#E2E8F0' }}>
+          <p className="text-sm font-medium truncate" style={{ color: 'var(--ink)' }}>
             {scan.target}
           </p>
-          <p className="text-xs" style={{ color: '#475569' }}>
+          <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>
             {scan.scan_type?.toUpperCase()} · {new Date(scan.created_at).toLocaleDateString()}
           </p>
         </div>
@@ -80,15 +62,13 @@ function ScanRow({ scan }: { scan: any }) {
       <div className="flex items-center gap-3 shrink-0 ml-3">
         {scan.status === 'completed' && (
           <div className="text-right">
-            <p className="text-sm font-bold" style={{
-              color: scan.risk_score > 60 ? '#FCA5A5' : scan.risk_score > 30 ? '#FDBA74' : '#86EFAC'
-            }}>
+            <p className="text-sm font-bold" style={{ color: riskColor(scan.risk_score ?? 0) }}>
               {scan.risk_score?.toFixed(0)}
             </p>
-            <p className="text-xs" style={{ color: '#475569' }}>risk</p>
+            <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>risk</p>
           </div>
         )}
-        <ChevronRight className="h-4 w-4" style={{ color: '#334155' }} />
+        <ChevronRight className="h-4 w-4" style={{ color: 'var(--line-strong)' }} />
       </div>
     </Link>
   )
@@ -99,20 +79,20 @@ function FindingRow({ finding }: { finding: any }) {
   return (
     <div
       className="flex items-center justify-between rounded-lg px-4 py-3"
-      style={{ background: '#0F172A', border: '0.5px solid #1E3A5F' }}
+      style={{ background: 'var(--ground)', border: '0.5px solid var(--line)' }}
     >
       <div className="flex items-center gap-3 min-w-0">
         <span
           className="text-xs font-medium px-2 py-0.5 rounded-full shrink-0"
-          style={{ background: SEV_BG[sev], color: SEV_COLOR[sev] }}
+          style={severityChip(sev)}
         >
           {sev}
         </span>
-        <p className="text-sm truncate" style={{ color: '#CBD5E1' }}>
+        <p className="text-sm truncate" style={{ color: 'var(--ink-soft)' }}>
           {finding.title}
         </p>
       </div>
-      <p className="text-xs shrink-0 ml-3" style={{ color: '#475569' }}>
+      <p className="text-xs shrink-0 ml-3" style={{ color: 'var(--ink-faint)' }}>
         {finding.source}
       </p>
     </div>
@@ -147,18 +127,17 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold" style={{ color: '#E2E8F0' }}>
+          <h1 className="text-lg font-semibold" style={{ color: 'var(--ink)' }}>
             Security posture
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: '#64748B' }}>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--ink-faint)' }}>
             {completedScans.length} completed scans
             {runningScans.length > 0 && ` · ${runningScans.length} running`}
           </p>
         </div>
         <Link
           href="/dashboard/scans/new"
-          className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-          style={{ background: '#1D4ED8', color: '#EFF6FF' }}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors btn-accent"
         >
           <Plus className="h-4 w-4" />
           New scan
@@ -171,28 +150,28 @@ export default function DashboardPage() {
           label="Average risk score"
           value={avgRisk}
           sub="across all scans"
-          color={avgRisk > 60 ? '#FCA5A5' : avgRisk > 30 ? '#FDBA74' : '#86EFAC'}
+          color={riskColor(avgRisk)}
           icon={Shield}
         />
         <StatCard
           label="Total scans"
           value={(scans ?? []).length}
           sub="all time"
-          color="#60A5FA"
+          color="var(--azure)"
           icon={Radar}
         />
         <StatCard
           label="Critical findings"
           value={findings?.length ?? 0}
           sub="requiring attention"
-          color="#FCA5A5"
+          color="var(--sev-critical-ink)"
           icon={AlertTriangle}
         />
         <StatCard
           label="Active scans"
           value={runningScans.length}
           sub="currently running"
-          color="#F59E0B"
+          color="var(--brass)"
           icon={Zap}
         />
       </div>
@@ -203,9 +182,9 @@ export default function DashboardPage() {
         {/* Risk trend */}
         <div
           className="col-span-2 rounded-lg p-5"
-          style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}
+          style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}
         >
-          <p className="text-sm font-medium mb-4" style={{ color: '#E2E8F0' }}>
+          <p className="text-sm font-medium mb-4" style={{ color: 'var(--ink)' }}>
             Risk score trend
           </p>
           {trendData.length > 0 ? (
@@ -213,23 +192,21 @@ export default function DashboardPage() {
               <AreaChart data={trendData}>
                 <defs>
                   <linearGradient id="riskGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#1D4ED8" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#1D4ED8" stopOpacity={0} />
+                    <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.4} />
+                    <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="date" tick={{ fill: '#475569', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 100]} tick={{ fill: '#475569', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="date" tick={{ fill: 'var(--ink-faint)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis domain={[0, 100]} tick={{ fill: 'var(--ink-faint)', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip
-                  contentStyle={{ background: '#0F172A', border: '1px solid #1E3A5F', borderRadius: 8 }}
-                  labelStyle={{ color: '#94A3B8' }}
-                  itemStyle={{ color: '#60A5FA' }}
+                  {...CHART_TOOLTIP}
                 />
-                <Area dataKey="risk" stroke="#1D4ED8" fill="url(#riskGrad)" strokeWidth={2} dot={{ fill: '#1D4ED8', r: 3 }} />
+                <Area dataKey="risk" stroke="var(--accent)" fill="url(#riskGrad)" strokeWidth={2} dot={{ fill: 'var(--accent)', r: 3 }} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
             <div className="flex h-44 items-center justify-center">
-              <p className="text-sm" style={{ color: '#334155' }}>No scan data yet — run your first scan</p>
+              <p className="text-sm" style={{ color: 'var(--ink-faint)' }}>No scan data yet — run your first scan</p>
             </div>
           )}
         </div>
@@ -237,9 +214,9 @@ export default function DashboardPage() {
         {/* Severity breakdown */}
         <div
           className="rounded-lg p-5"
-          style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}
+          style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}
         >
-          <p className="text-sm font-medium mb-4" style={{ color: '#E2E8F0' }}>
+          <p className="text-sm font-medium mb-4" style={{ color: 'var(--ink)' }}>
             Finding severity
           </p>
           {completedScans.length > 0 ? (
@@ -253,22 +230,22 @@ export default function DashboardPage() {
                 }))}
                 margin={{ left: 10, right: 10 }}
               >
-                <XAxis type="number" tick={{ fill: '#475569', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis dataKey="name" type="category" width={60} tick={{ fill: '#94A3B8', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <XAxis type="number" tick={{ fill: 'var(--ink-faint)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis dataKey="name" type="category" width={60} tick={{ fill: 'var(--ink-faint)', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip
-                  contentStyle={{ background: '#0F172A', border: '1px solid #1E3A5F', borderRadius: 8 }}
-                  itemStyle={{ color: '#60A5FA' }}
+                  {...CHART_TOOLTIP}
+                  cursor={{ fill: 'var(--hover-wash)' }}
                 />
                 <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={14}>
                   {['CRITICAL','HIGH','MEDIUM','LOW'].map((sev, i) => (
-                    <Cell key={i} fill={SEV_COLOR[sev]} />
+                    <Cell key={i} fill={severityColor(sev)} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           ) : (
             <div className="flex h-44 items-center justify-center">
-              <p className="text-sm" style={{ color: '#334155' }}>No data</p>
+              <p className="text-sm" style={{ color: 'var(--ink-faint)' }}>No data</p>
             </div>
           )}
         </div>
@@ -280,28 +257,27 @@ export default function DashboardPage() {
         {/* Recent scans */}
         <div
           className="rounded-lg p-5"
-          style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}
+          style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}
         >
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>Recent scans</p>
-            <Link href="/dashboard/scans" className="text-xs" style={{ color: '#60A5FA' }}>
+            <p className="text-sm font-medium" style={{ color: 'var(--ink)' }}>Recent scans</p>
+            <Link href="/dashboard/scans" className="text-xs hover:underline" style={{ color: 'var(--accent-text)' }}>
               View all →
             </Link>
           </div>
           {scansLoading ? (
             <div className="space-y-2">
               {[...Array(4)].map((_, i) => (
-                <div key={i} className="h-14 rounded-lg animate-pulse" style={{ background: '#0F172A' }} />
+                <div key={i} className="h-14 rounded-lg animate-pulse" style={{ background: 'var(--ground)' }} />
               ))}
             </div>
           ) : (scans ?? []).length === 0 ? (
             <div className="flex h-40 flex-col items-center justify-center gap-3">
-              <Clock className="h-8 w-8" style={{ color: '#334155' }} />
-              <p className="text-sm" style={{ color: '#475569' }}>No scans yet</p>
+              <Clock className="h-8 w-8" style={{ color: 'var(--line-strong)' }} />
+              <p className="text-sm" style={{ color: 'var(--ink-faint)' }}>No scans yet</p>
               <Link
                 href="/dashboard/scans/new"
-                className="text-xs px-3 py-1.5 rounded-md"
-                style={{ background: '#1D4ED8', color: '#EFF6FF' }}
+                className="text-xs px-3 py-1.5 btn-accent"
               >
                 Launch first scan
               </Link>
@@ -318,19 +294,19 @@ export default function DashboardPage() {
         {/* Critical findings */}
         <div
           className="rounded-lg p-5"
-          style={{ background: '#1E293B', border: '0.5px solid #1E3A5F' }}
+          style={{ background: 'var(--surface)', border: '0.5px solid var(--line)' }}
         >
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm font-medium" style={{ color: '#E2E8F0' }}>Critical findings</p>
-            <Link href="/dashboard/findings?severity=CRITICAL" className="text-xs" style={{ color: '#60A5FA' }}>
+            <p className="text-sm font-medium" style={{ color: 'var(--ink)' }}>Critical findings</p>
+            <Link href="/dashboard/findings?severity=CRITICAL" className="text-xs hover:underline" style={{ color: 'var(--accent-text)' }}>
               View all →
             </Link>
           </div>
           {!findings || findings.length === 0 ? (
             <div className="flex h-40 flex-col items-center justify-center gap-2">
-              <Shield className="h-8 w-8" style={{ color: '#14532D' }} />
-              <p className="text-sm" style={{ color: '#86EFAC' }}>No critical findings</p>
-              <p className="text-xs" style={{ color: '#475569' }}>Fortified and defended</p>
+              <Shield className="h-8 w-8" style={{ color: 'var(--good)' }} />
+              <p className="text-sm" style={{ color: 'var(--good)' }}>No critical findings</p>
+              <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>Fortified and defended</p>
             </div>
           ) : (
             <div className="space-y-2">

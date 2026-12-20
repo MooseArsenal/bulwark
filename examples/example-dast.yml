@@ -25,7 +25,7 @@ jobs:
           timeout 60 bash -c 'until curl -sf http://localhost:3000 >/dev/null; do sleep 2; done'
 
       - name: Bulwark DAST gate
-        uses: moose11b/bulwark@v1
+        uses: MooseArsenal/bulwark@v2
         with:
           target: http://localhost:3000
           allow-private: true   # the app under test runs on the runner itself

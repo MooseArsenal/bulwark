@@ -31,7 +31,20 @@ async def feed_status(
             "error": sync.error_message if sync else None,
         } if sync else {"status": "never_synced", "records": 0, "last_sync": None}
 
-    tech_count = await db.execute(select(func.count(MitreTechnique.id)))
+    # Current techniques only: revoked and deprecated rows are stored (so an
+    # old ID can be explained) but are not part of the live matrix.
+    tech_count = await db.execute(
+        select(func.count(MitreTechnique.id)).where(
+            MitreTechnique.is_revoked == False, MitreTechnique.is_deprecated == False
+        )
+    )
+    version_row = await db.execute(
+        select(MitreTechnique.attack_version)
+        .where(MitreTechnique.attack_version.is_not(None))
+        .order_by(desc(MitreTechnique.synced_at)).limit(1)
+    )
+    from app.services.threat_intel import attack_index
+    synced_version = version_row.scalar_one_or_none()
     ioc_count = await db.execute(
         select(func.count(IOC.id)).where(IOC.is_active == True)
     )
@@ -39,6 +52,10 @@ async def feed_status(
     return {
         "feeds": feeds,
         "mitre_techniques": tech_count.scalar(),
+        # From the synced data; the bundled snapshot's until the first sync.
+        "attack_version": synced_version or attack_index.snapshot_version(),
+        "attack_source": "synced" if synced_version else "bundled_snapshot",
+        "attack_offline": attack_index.offline(),
         "active_iocs": ioc_count.scalar(),
     }
 
@@ -78,11 +95,21 @@ async def get_technique(
     )
     t = r.scalar_one_or_none()
     if not t:
-        raise HTTPException(404, "Technique not found. Run a MITRE sync first.")
+        # Not synced yet (or offline): answer from the bundled snapshot.
+        from app.services.threat_intel.mitre_sync import _snapshot_to_dict
+        fallback = _snapshot_to_dict(technique_id.upper())
+        if not fallback:
+            raise HTTPException(404, "Technique not found.")
+        return {**fallback, "tactics": None, "platforms": [], "synced_at": None,
+                "source": "bundled_snapshot"}
     return {
         "technique_id": t.technique_id, "name": t.name, "tactic": t.tactic,
+        "tactics": t.tactic_ids,
         "description": t.description, "platforms": t.platforms,
         "detection": t.detection, "url": t.url, "synced_at": t.synced_at,
+        "deprecated": bool(t.is_deprecated), "revoked": bool(t.is_revoked),
+        "revoked_by": t.revoked_by, "attack_version": t.attack_version,
+        "source": "synced",
     }
 
 

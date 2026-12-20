@@ -23,7 +23,7 @@ class ShodanScanner:
     def _unavailable(self, target: str, reason: str) -> list[dict]:
         return fallback(
             "Shodan", "shodan", reason,
-            "Set SHODAN_API_KEY in your environment to enable passive exposure "
+            "Set BULWARK_SHODAN_API_KEY in your environment to enable passive exposure "
             "intelligence.",
             lambda: self._demo_results(target),
         )
@@ -169,7 +169,7 @@ class ShodanScanner:
                 "cve_id": None, "cwe_id": "CWE-200",
                 "owasp_category": "A05",
                 "killchain_phase": "reconnaissance", "mitre_technique_id": "T1592",
-                "description": "Shodan has indexed this host's web server. (Demo data — add SHODAN_API_KEY for live results.)",
+                "description": "Shodan has indexed this host's web server. (Demo data — add BULWARK_SHODAN_API_KEY for live results.)",
                 "evidence": "Demo Shodan record",
                 "remediation": "Confirm internet-facing services are intentional.",
                 "references": [],

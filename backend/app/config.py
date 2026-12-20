@@ -1,5 +1,89 @@
+"""
+Bulwark settings.
+
+Environment variable names
+--------------------------
+Every Bulwark-owned setting is read from ``BULWARK_<NAME>`` (for example
+``BULWARK_SECRET_KEY``, ``BULWARK_DATABASE_URL``). The older unprefixed name
+(``SECRET_KEY``, ``DATABASE_URL``, ...) is still read as a fallback, and one
+warning per process lists the names (never the values) that should be renamed.
+
+Names defined by a third party stay as that party spells them:
+``ANTHROPIC_API_KEY`` (suite-wide rule) and Clerk's ``CLERK_*`` variables,
+which the Clerk SDK in the frontend reads from the same .env file.
+"""
+import logging
+import os
 from functools import lru_cache
+
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app import __version__
+
+ENV_PREFIX = "BULWARK_"
+
+# Settings whose unprefixed name is deprecated, filled in by _env() below.
+RENAMED_ENV_NAMES: list[str] = []
+# Read straight from the environment elsewhere (not a Settings field).
+_EXTRA_RENAMED = ["TRUSTED_PROXY_COUNT"]
+
+_log = logging.getLogger("bulwark.config")
+_legacy_warning_done = False
+
+
+def _env(name: str, default):
+    """A setting read from BULWARK_<NAME>, falling back to the legacy <NAME>."""
+    RENAMED_ENV_NAMES.append(name)
+    return Field(
+        default=default,
+        validation_alias=AliasChoices(ENV_PREFIX + name, name),
+    )
+
+
+def _dotenv_names(path) -> set[str]:
+    """Variable NAMES defined in a .env file. Values are never kept."""
+    names: set[str] = set()
+    if not path:
+        return names
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key = line.split("=", 1)[0].strip()
+                if key.lower().startswith("export "):
+                    key = key[7:].strip()
+                if key:
+                    names.add(key.upper())
+    except OSError:
+        pass
+    return names
+
+
+def legacy_env_names_in_use(environ=None, env_file=".env") -> list[str]:
+    """Deprecated unprefixed names that are set without their BULWARK_ twin."""
+    environ = os.environ if environ is None else environ
+    present = {k.upper() for k in environ} | _dotenv_names(env_file)
+    return sorted(
+        name for name in RENAMED_ENV_NAMES + _EXTRA_RENAMED
+        if name in present and (ENV_PREFIX + name) not in present
+    )
+
+
+def warn_legacy_env_names(environ=None, env_file=".env") -> list[str]:
+    """Log ONE deprecation warning per process. Names only, never values."""
+    global _legacy_warning_done
+    names = legacy_env_names_in_use(environ, env_file)
+    if names and not _legacy_warning_done:
+        _legacy_warning_done = True
+        _log.warning(
+            "Deprecated environment variable names in use; rename each to its "
+            "BULWARK_ form (the old names still work for now): %s",
+            ", ".join(f"{n} -> {ENV_PREFIX}{n}" for n in names),
+        )
+    return names
 
 
 class Settings(BaseSettings):
@@ -8,31 +92,37 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        # Fields carry BULWARK_/legacy aliases; keep construction by field
+        # name working (tests, and Settings(secret_key=...) in code).
+        populate_by_name=True,
     )
 
     # ── App ─────────────────────────────────────────────────────
     app_name: str = "Bulwark"
-    app_version: str = "2.0.0"
-    environment: str = "development"
-    debug: bool = False
-    secret_key: str = "change-me-in-production"
-    allowed_origins: str = "http://localhost:3000"
+    app_version: str = __version__
+    environment: str = _env("ENVIRONMENT", "development")
+    debug: bool = _env("DEBUG", False)
+    secret_key: str = _env("SECRET_KEY", "change-me-in-production")
+    # The dashboard's origin. docker-compose publishes the UI on 3001.
+    allowed_origins: str = _env("ALLOWED_ORIGINS", "http://localhost:3001")
 
     # Demo mode replaces unavailable scanners with illustrative sample
     # findings so the platform can be shown without the full toolchain or any
     # API keys. It is OFF by default and must be switched on deliberately:
     # with it off, Bulwark only ever reports what it actually observed.
-    demo_mode: bool = False
+    demo_mode: bool = _env("DEMO_MODE", False)
 
     # ── Database ────────────────────────────────────────────────
-    database_url: str = "postgresql+asyncpg://bulwark:changeme@localhost:5432/bulwark"
+    database_url: str = _env(
+        "DATABASE_URL", "postgresql+asyncpg://bulwark:changeme@localhost:5432/bulwark"
+    )
 
     # ── Redis ───────────────────────────────────────────────────
-    redis_url: str = "redis://localhost:6379/0"
+    redis_url: str = _env("REDIS_URL", "redis://localhost:6379/0")
 
     # ── Celery ──────────────────────────────────────────────────
-    celery_broker_url: str = "redis://localhost:6379/1"
-    celery_result_backend: str = "redis://localhost:6379/2"
+    celery_broker_url: str = _env("CELERY_BROKER_URL", "redis://localhost:6379/1")
+    celery_result_backend: str = _env("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
 
     # ── Clerk ───────────────────────────────────────────────────
     clerk_secret_key: str = ""
@@ -45,44 +135,44 @@ class Settings(BaseSettings):
     # ── Generic OIDC (self-hosted auth) ─────────────────────────
     # An alternative to Clerk for self-hosters running their own IdP
     # (Keycloak, Authentik, Authelia, ...). Set the issuer to enable it.
-    oidc_issuer: str = ""              # e.g. https://id.example.com/realms/main
-    oidc_client_id: str = ""           # expected `aud` on incoming tokens
+    oidc_issuer: str = _env("OIDC_ISSUER", "")              # e.g. https://id.example.com/realms/main
+    oidc_client_id: str = _env("OIDC_CLIENT_ID", "")           # expected `aud` on incoming tokens
     # Create a user on first valid login rather than requiring pre-provisioning.
-    oidc_auto_provision: bool = False
+    oidc_auto_provision: bool = _env("OIDC_AUTO_PROVISION", False)
     # Org that auto-provisioned users join, by slug. Created if absent.
-    oidc_default_org_slug: str = "default"
-    oidc_default_org_name: str = "Default Organisation"
-    oidc_default_role: str = "analyst"
+    oidc_default_org_slug: str = _env("OIDC_DEFAULT_ORG_SLUG", "default")
+    oidc_default_org_name: str = _env("OIDC_DEFAULT_ORG_NAME", "Default Organisation")
+    oidc_default_role: str = _env("OIDC_DEFAULT_ROLE", "analyst")
 
     # ── Stripe ──────────────────────────────────────────────────
-    stripe_secret_key: str = ""
-    stripe_publishable_key: str = ""
-    stripe_webhook_secret: str = ""
-    stripe_starter_price_id: str = ""
-    stripe_pro_price_id: str = ""
-    stripe_enterprise_price_id: str = ""
+    stripe_secret_key: str = _env("STRIPE_SECRET_KEY", "")
+    stripe_publishable_key: str = _env("STRIPE_PUBLISHABLE_KEY", "")
+    stripe_webhook_secret: str = _env("STRIPE_WEBHOOK_SECRET", "")
+    stripe_starter_price_id: str = _env("STRIPE_STARTER_PRICE_ID", "")
+    stripe_pro_price_id: str = _env("STRIPE_PRO_PRICE_ID", "")
+    stripe_enterprise_price_id: str = _env("STRIPE_ENTERPRISE_PRICE_ID", "")
 
     # ── External APIs ───────────────────────────────────────────
-    shodan_api_key: str = ""
-    virustotal_api_key: str = ""
-    hibp_api_key: str = ""
-    alienvault_api_key: str = ""
-    nvd_api_key: str = ""
+    shodan_api_key: str = _env("SHODAN_API_KEY", "")
+    virustotal_api_key: str = _env("VIRUSTOTAL_API_KEY", "")
+    hibp_api_key: str = _env("HIBP_API_KEY", "")
+    alienvault_api_key: str = _env("ALIENVAULT_API_KEY", "")
+    nvd_api_key: str = _env("NVD_API_KEY", "")
 
     # ── Alerts ──────────────────────────────────────────────────
-    slack_webhook_url: str = ""
-    smtp_host: str = "smtp.gmail.com"
-    smtp_port: int = 587
-    smtp_user: str = ""
-    smtp_password: str = ""
-    smtp_from: str = "noreply@bulwark.dev"
+    slack_webhook_url: str = _env("SLACK_WEBHOOK_URL", "")
+    smtp_host: str = _env("SMTP_HOST", "smtp.gmail.com")
+    smtp_port: int = _env("SMTP_PORT", 587)
+    smtp_user: str = _env("SMTP_USER", "")
+    smtp_password: str = _env("SMTP_PASSWORD", "")
+    smtp_from: str = _env("SMTP_FROM", "noreply@bulwark.dev")
 
     # ── Scan credentials ────────────────────────────────────────
     # Fernet key (urlsafe base64, 32 bytes) encrypting stored scan
     # credentials. Unset means authenticated scanning is disabled — the API
     # refuses to accept credentials rather than storing them in cleartext.
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-    credential_encryption_key: str = ""
+    credential_encryption_key: str = _env("CREDENTIAL_ENCRYPTION_KEY", "")
 
     # ── Scanning ────────────────────────────────────────────────
     # How many scanner stages may run against a target at once. Stages are
@@ -90,7 +180,7 @@ class Settings(BaseSettings):
     # scanner points at the same host, so this is also how hard Bulwark hits
     # someone's server. 4 reaches the practical floor (the slowest single
     # scanner) without turning a scan into a load test.
-    scan_stage_concurrency: int = 4
+    scan_stage_concurrency: int = _env("SCAN_STAGE_CONCURRENCY", 4)
 
     # ── AI assist (optional, OFF by default) ────────────────────
     # LLM-backed advisory features: finding triage, fix suggestions, scan-diff
@@ -109,13 +199,13 @@ class Settings(BaseSettings):
     bulwark_ai_max_evidence_bytes: int = 1500
 
     # ── Scan limits per plan ────────────────────────────────────
-    starter_scan_limit: int = 25
-    pro_scan_limit: int = 250
-    enterprise_scan_limit: int = 99999
+    starter_scan_limit: int = _env("STARTER_SCAN_LIMIT", 25)
+    pro_scan_limit: int = _env("PRO_SCAN_LIMIT", 250)
+    enterprise_scan_limit: int = _env("ENTERPRISE_SCAN_LIMIT", 99999)
 
     @property
     def origins_list(self) -> list[str]:
-        return [o.strip() for o in self.allowed_origins.split(",")]
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
 
     @property
     def clerk_issuer_url(self) -> str | None:
@@ -163,19 +253,18 @@ class Settings(BaseSettings):
             return
         problems = []
         if self.debug:
-            problems.append("DEBUG must be false in production")
+            problems.append("BULWARK_DEBUG must be false in production")
         if "change" in self.secret_key.lower() or len(self.secret_key) < 32:
-            problems.append("SECRET_KEY must be a strong unique value (>=32 chars)")
+            problems.append("BULWARK_SECRET_KEY must be a strong unique value (>=32 chars)")
         for name, val in [
             ("CLERK_SECRET_KEY", self.clerk_secret_key),
-            ("STRIPE_SECRET_KEY", self.stripe_secret_key),
+            ("BULWARK_STRIPE_SECRET_KEY", self.stripe_secret_key),
         ]:
             if not val or "changeme" in val.lower():
                 problems.append(f"{name} is not configured")
-        if "changeme" in self.database_url.lower():
-            problems.append("Database password is still the default 'changeme'")
-        if "changeme" in self.redis_url.lower():
-            problems.append("Redis password is still the default 'changeme'")
+        for label, url in [("Database", self.database_url), ("Redis", self.redis_url)]:
+            if "changeme" in url.lower() or "replace_with" in url.lower():
+                problems.append(f"{label} password is still a placeholder")
         if problems:
             raise RuntimeError(
                 "Refusing to start in production with insecure config:\n  - "
@@ -185,4 +274,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    warn_legacy_env_names()
     return Settings()

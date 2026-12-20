@@ -1,25 +1,54 @@
 import type { Config } from 'tailwindcss'
 
 const config: Config = {
-  darkMode: 'class',
+  // Dark is opt-in via <html data-theme="dark"> (see public/theme.js).
+  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./src/**/*.{ts,tsx,mdx}'],
   theme: {
     extend: {
       colors: {
-        /* ── Bulwark fortress palette ─────────────── */
-        fortress:  '#0C1628',
-        rampart:   '#0F172A',
-        bastion:   '#1E293B',
-        steel:     '#334155',
-        parapet:   '#60A5FA',
-        torch:     '#F59E0B',
+        /* ── MooseArsenal suite palette ──────────────────────
+           All values reference CSS variables set in src/styles/theme.css,
+           so every utility follows light and dark. */
+        ground:       'var(--ground)',
+        'ground-2':   'var(--ground-2)',
+        surface:      'var(--surface)',
+        'surface-2':  'var(--surface-2)',
+        field:        'var(--field)',
+        ink:          'var(--ink)',
+        'ink-soft':   'var(--ink-soft)',
+        'ink-faint':  'var(--ink-faint)',
+        line:         'var(--line)',
+        'line-strong':'var(--line-strong)',
+        terracotta:   'var(--accent)',
+        'terracotta-deep': 'var(--accent-deep)',
+        'accent-weak':   'var(--accent-weak)',
+        'accent-weak-2': 'var(--accent-weak-2)',
+        'accent-text':   'var(--accent-text)',
+        'on-accent':     'var(--on-accent)',
+        azure:        'var(--azure)',
+        brass:        'var(--brass)',
+        'brass-weak': 'var(--brass-weak)',
+        good:         'var(--good)',
+        warn:         'var(--warn)',
+        crit:         'var(--crit)',
 
-        /* ── shadcn CSS-variable colours ─────────── */
+        /* Severity scale: solid chip + white text, same in light and dark */
+        sev: {
+          critical: 'var(--sev-critical)',
+          high:     'var(--sev-high)',
+          medium:   'var(--sev-medium)',
+          low:      'var(--sev-low)',
+          info:     'var(--sev-info)',
+          pass:     'var(--sev-pass)',
+        },
+
+        /* ── shadcn/ui HSL variables (kept for downstream compat) ─ */
         background: 'hsl(var(--background))',
-        foreground:  'hsl(var(--foreground))',
+        foreground: 'hsl(var(--foreground))',
         card: {
-          DEFAULT:     'hsl(var(--card))',
-          foreground:  'hsl(var(--card-foreground))',
+          DEFAULT:    'hsl(var(--card))',
+          foreground: 'hsl(var(--card-foreground))',
         },
         border:  'hsl(var(--border))',
         input:   'hsl(var(--input))',
@@ -46,27 +75,29 @@ const config: Config = {
         },
       },
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        xl: 'var(--radius)',        /* nothing rounder than a card */
+        lg: 'var(--radius)',        /* 10px: cards, panels */
+        md: 'var(--radius-sm)',     /* 7px: chips, inputs */
+        sm: '5px',
+        btn: 'var(--radius-btn)',   /* 9px: buttons */
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        sans:    ['var(--sans)'],
+        display: ['var(--display)'],
+        mono:    ['var(--mono)'],
+      },
+      boxShadow: {
+        'siege':      'var(--shadow)',
+        'siege-lift': 'var(--shadow-lift)',
       },
       keyframes: {
         'fade-in': {
           '0%':   { opacity: '0', transform: 'translateY(4px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
-        'pulse-shield': {
-          '0%, 100%': { opacity: '1' },
-          '50%':      { opacity: '0.6' },
-        },
       },
       animation: {
-        'fade-in':     'fade-in 0.2s ease-out',
-        'pulse-shield': 'pulse-shield 2s ease-in-out infinite',
+        'fade-in': 'fade-in 0.2s ease-out',
       },
     },
   },

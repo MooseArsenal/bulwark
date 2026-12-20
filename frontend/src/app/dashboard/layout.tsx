@@ -8,14 +8,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!userId) redirect('/sign-in')
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: '#0F172A' }}>
+    <div className="relative flex h-screen overflow-hidden">
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <TopBar />
-        <main
-          className="flex-1 overflow-y-auto p-6"
-          style={{ background: '#0F172A' }}
-        >
+        <main className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto max-w-7xl">
             {children}
           </div>

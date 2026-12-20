@@ -15,7 +15,7 @@ The rules now:
   - Found nothing  -> report nothing. Empty is a legitimate result.
   - Could not run  -> report an INFO finding saying so, so the gap is visible
                       rather than being read as "clean".
-  - Demo fixtures  -> only when DEMO_MODE is explicitly enabled, and tagged in
+  - Demo fixtures  -> only when BULWARK_DEMO_MODE is explicitly enabled, and tagged in
                       the source field so they are never mistaken for real data.
 """
 from app.config import get_settings

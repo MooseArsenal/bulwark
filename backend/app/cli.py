@@ -23,7 +23,9 @@ import json
 import sys
 import os
 
-__version__ = os.environ.get("BULWARK_VERSION", "dev")
+from app import __version__ as _PACKAGE_VERSION
+
+__version__ = os.environ.get("BULWARK_VERSION") or _PACKAGE_VERSION
 
 # ANSI colours (disabled when not a TTY or NO_COLOR set)
 _USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")

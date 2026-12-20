@@ -102,6 +102,15 @@ RUN pip install --no-cache-dir \
 RUN pip install --no-cache-dir \
     anthropic==2.22.0
 
+# Optional Siege Tower planning engine (off unless requested at build time):
+#   docker compose build --build-arg BULWARK_INSTALL_SIEGE=true backend
+# Without it the /api/siege endpoints answer 503 and nothing else changes.
+ARG BULWARK_INSTALL_SIEGE=false
+COPY requirements-siege.txt .
+RUN if [ "$BULWARK_INSTALL_SIEGE" = "true" ]; then \
+      pip install --no-cache-dir -r requirements-siege.txt; \
+    fi
+
 COPY . .
 
 ENV PYTHONUNBUFFERED=1 \

@@ -47,21 +47,14 @@ async def export_json(scan_id: str, db: AsyncSession=Depends(get_db),
     r = await db.execute(select(Scan).where(Scan.id==scan_id, Scan.org_id==org.id))
     scan = r.scalar_one_or_none()
     if not scan: raise HTTPException(404,"Scan not found")
-    fr = await db.execute(select(Finding).where(Finding.scan_id==scan_id))
+    # org_id is filtered on the findings too, not only on the scan above.
+    fr = await db.execute(
+        select(Finding).where(Finding.scan_id==scan_id, Finding.org_id==org.id)
+        .order_by(Finding.first_seen, Finding.id)
+    )
     findings = fr.scalars().all()
     from app.services.compliance import CONTROL_MAPPING_DISCLAIMER
-    return {
-        "scan": {"id":scan.id,"target":scan.target,"scan_type":scan.scan_type,
-                 "status":scan.status,"risk_score":scan.risk_score,
-                 "created_at":scan.created_at,"completed_at":scan.completed_at},
-        "findings": [
-            {"id":f.id,"title":f.title,"severity":f.severity,"cvss_score":f.cvss_score,
-             "cve_id":f.cve_id,"owasp_category":f.owasp_category,
-             "killchain_phase":f.killchain_phase,"remediation":f.remediation,
-             "compliance":{"pci_dss":f.pci_dss,"iso_27001":f.iso_27001,
-                           "nist_csf":f.nist_csf,"cis_v8":getattr(f,"cis_v8",[])}}
-            for f in findings
-        ],
-        "total_findings": len(findings),
-        "compliance_disclaimer": CONTROL_MAPPING_DISCLAIMER,
-    }
+    from app.services.scan_export import scan_export
+    # Superset of the CLI's --json result: top-level target, full finding
+    # dicts, plus the original `scan` object and per-finding `compliance`.
+    return scan_export(scan, findings, disclaimer=CONTROL_MAPPING_DISCLAIMER)
