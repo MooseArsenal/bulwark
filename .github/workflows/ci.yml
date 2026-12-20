@@ -140,8 +140,17 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
-      - name: Build
+      # Both sign-in modes are built, so a change to the conditional-auth
+      # wiring cannot break the one that is not the default.
+      - name: Build (local sign-in)
         run: npm run build
+        env:
+          NEXT_PUBLIC_AUTH_MODE: local
+
+      - name: Build (Clerk sign-in)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_AUTH_MODE: clerk
 
   build-and-smoke-test:
     runs-on: ubuntu-latest

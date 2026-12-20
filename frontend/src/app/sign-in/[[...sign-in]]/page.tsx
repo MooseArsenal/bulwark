@@ -1,5 +1,7 @@
 import { SignIn } from '@clerk/nextjs'
 import { BulwarkMark } from '@/components/brand/BulwarkMark'
+import { isClerk } from '@/lib/authMode'
+import { LocalSignIn } from '@/components/auth/LocalSignIn'
 
 /* The page ground and brand lock-up follow light/dark through the theme
    tokens. Clerk's card keeps the light paper surface in both modes (its
@@ -21,7 +23,7 @@ export default function SignInPage() {
           FORTIFY · DETECT · DEFEND
         </p>
       </div>
-      <SignIn />
+      {isClerk ? <SignIn /> : <LocalSignIn />}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
+import { isClerk } from '@/lib/authMode'
 import { formatRelative, riskColor, severityChip, severityInk, tint } from '@/lib/utils'
 import {
   Shield, Target, ShieldAlert, CheckSquare,
@@ -74,12 +75,16 @@ export default function ScanDetailPage() {
 
     let cancelled = false
     const connect = async () => {
-      // Fetch a fresh Clerk token to authenticate the socket
+      // Clerk mints a token on demand for the socket. With local sign-in the
+      // browser sends the HttpOnly session cookie with the handshake itself,
+      // so no token is put in the URL.
       let token = ''
       try {
-        const clerk = (window as any).Clerk
-        if (clerk?.session) {
-          token = (await clerk.session.getToken()) ?? ''
+        if (isClerk) {
+          const clerk = (window as any).Clerk
+          if (clerk?.session) {
+            token = (await clerk.session.getToken()) ?? ''
+          }
         }
       } catch {
         // no token — socket will be rejected, polling still covers updates
@@ -87,7 +92,9 @@ export default function ScanDetailPage() {
       if (cancelled) return
 
       const base = process.env.NEXT_PUBLIC_API_URL?.replace('http', 'ws') ?? 'ws://localhost:8000'
-      const wsUrl = `${base}/api/scans/${id}/ws?token=${encodeURIComponent(token)}`
+      const wsUrl = isClerk
+        ? `${base}/api/scans/${id}/ws?token=${encodeURIComponent(token)}`
+        : `${base}/api/scans/${id}/ws`
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
       ws.onmessage = () => {

@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { SignUp } from '@clerk/nextjs'
+import { isClerk } from '@/lib/authMode'
 import { BulwarkMark } from '@/components/brand/BulwarkMark'
 
 export default function SignUpPage() {
@@ -13,7 +15,22 @@ export default function SignUpPage() {
           BULWARK
         </span>
       </div>
-      <SignUp />
+      {isClerk ? (
+        <SignUp />
+      ) : (
+        // Local mode has no public sign-up: accounts are created by an admin.
+        <div className="bulwark-card text-center" style={{ width: 360, padding: 24 }}>
+          <h1 className="text-ink" style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
+            Accounts are created by an administrator
+          </h1>
+          <p className="text-ink-soft" style={{ fontSize: 14, marginBottom: 20 }}>
+            Ask your Bulwark admin to create an account for you, then sign in.
+          </p>
+          <Link href="/sign-in" className="text-accent-text" style={{ fontSize: 14 }}>
+            Back to sign in
+          </Link>
+        </div>
+      )}
     </div>
   )
 }

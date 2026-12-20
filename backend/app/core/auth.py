@@ -1,4 +1,5 @@
 from fastapi import Depends, HTTPException, status
+from starlette.requests import HTTPConnection
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -165,15 +166,76 @@ def _issuer_of(token: str) -> str | None:
         return None
 
 
+async def local_user_from_token(token: str, db: AsyncSession) -> User:
+    """The active local user a session token belongs to, or a 401.
+
+    Besides signature, issuer and expiry, the token must have been issued for
+    the password the account has now: a password change ends older sessions.
+    """
+    import hmac
+    from app.core.local_auth import password_version, verify_local_token
+    if settings.effective_auth_mode != "local":
+        raise _unauthorised("Local authentication is not enabled")
+    try:
+        claims = verify_local_token(token)
+    except JWTError as exc:
+        logger.warning("auth.local_invalid", error=str(exc))
+        raise _unauthorised("Invalid or expired token")
+    user = (await db.execute(
+        select(User).where(User.id == claims.get("sub"))
+    )).scalar_one_or_none()
+    if not user or not user.is_active or not user.password_hash:
+        raise _unauthorised("User not found or inactive")
+    if not hmac.compare_digest(str(claims.get("pwv") or ""),
+                               password_version(user.password_hash)):
+        raise _unauthorised("Session ended by a password change; sign in again")
+    return user
+
+
 async def get_current_user(
+    conn: HTTPConnection,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    if not credentials:
-        raise _unauthorised("Authentication required")
+    from app.core.local_auth import (
+        CSRF_HEADER, LOCAL_ISSUER, PASSWORD_CHANGE_PATHS, SESSION_COOKIE,
+    )
+    method = conn.scope.get("method", "GET")
 
-    token = credentials.credentials
+    # The dashboard's local session arrives as an HttpOnly cookie. A bearer
+    # token, when present, always takes precedence (API clients, Clerk, OIDC).
+    from_cookie = False
+    if credentials:
+        token = credentials.credentials
+    else:
+        token = (conn.cookies.get(SESSION_COOKIE)
+                 if settings.effective_auth_mode == "local" else None)
+        from_cookie = bool(token)
+    if not token:
+        raise _unauthorised("Authentication required")
     token_issuer = _issuer_of(token)
+    if from_cookie and token_issuer != LOCAL_ISSUER:
+        raise _unauthorised("Authentication required")
+    # Browsers attach cookies on their own, so a cookie alone must not be able
+    # to change anything: require the custom header on unsafe methods.
+    if from_cookie and method not in ("GET", "HEAD", "OPTIONS") \
+            and not conn.headers.get(CSRF_HEADER):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Missing CSRF header")
+
+    # Local session token — routed by its fixed issuer, verified with the
+    # server secret. Only honoured when local auth is the active mode, so a
+    # deployment on Clerk/OIDC can't be presented a locally-forged token.
+    if token_issuer == LOCAL_ISSUER:
+        user = await local_user_from_token(token, db)
+        # A one-time or reset password only buys the right to replace it.
+        if user.must_change_password and \
+                conn.scope.get("path", "").rstrip("/") not in PASSWORD_CHANGE_PATHS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Password change required before using the API",
+            )
+        return user
 
     # Route by issuer, but only to issuers this deployment actually trusts.
     # The token cannot select an arbitrary verifier — an unrecognised issuer
