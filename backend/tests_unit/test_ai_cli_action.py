@@ -195,6 +195,9 @@ def test_action_summary_comes_from_outside_the_checkout_and_cannot_fail_the_gate
     assert "/workspace/bulwark-summary" not in script
     append = [l for l in script.splitlines() if "GITHUB_STEP_SUMMARY" in l]
     assert len(append) == 1 and append[0].rstrip().endswith("|| true")
-    assert '[ ! -L "$SUMMARY_DIR/summary.md" ]' in script
+    # One guarded append serves both files: the scan verdict, then AI advice.
+    assert "for NAME in verdict.md summary.md; do" in script
+    assert '[ -f "$SUMMARY_DIR/$NAME" ] && [ ! -L "$SUMMARY_DIR/$NAME" ]' in script
+    assert "--markdown /bulwark-summary/verdict.md" in script
     # The exit code is recorded before the summary is touched.
     assert script.index('echo "exit_code=$CODE"') < script.index("GITHUB_STEP_SUMMARY")

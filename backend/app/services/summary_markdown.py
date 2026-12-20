@@ -3,8 +3,17 @@ Markdown scan summary.
 
 Rendered into $GITHUB_STEP_SUMMARY by the Action (or anywhere via
 `--markdown`), so the verdict is readable on the PR itself without opening
-logs or the Security tab. GitHub-flavored markdown, no HTML.
+logs or the Security tab. GitHub-flavored markdown.
+
+Finding titles, sources and CVE ids come from the scanned site, and resolved
+findings come from a baseline file that may have been produced by another
+run. None of it is emitted as Markdown prose: every such value goes into an
+inline code span (see services/ai/markdown.py), where it cannot mention users,
+embed images or links, or inject HTML.
 """
+from app.services.ai.markdown import code_span
+
+_SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 
 _SEV_EMOJI = {
     "CRITICAL": "🟣", "HIGH": "🔴", "MEDIUM": "🟠", "LOW": "🟡", "INFO": "🔵",
@@ -16,8 +25,14 @@ _STATUS_LABEL = {"new": "🆕 new", "recurring": "recurring"}
 _MAX_ROWS = 20
 
 
-def _md_escape(text: str) -> str:
-    return str(text or "").replace("|", "\\|").replace("\n", " ")
+def _cell(text, max_chars: int = 160) -> str:
+    """Untrusted text as a code span that is also safe inside a table cell."""
+    return code_span(text, max_chars).replace("|", "\\|")
+
+
+def _sev(value) -> str:
+    sev = str(value or "INFO").upper()
+    return sev if sev in _SEVERITIES else "INFO"
 
 
 def render_markdown(result: dict, *, fail_on: str, gate_passed: bool,
@@ -31,11 +46,13 @@ def render_markdown(result: dict, *, fail_on: str, gate_passed: bool,
     scope = "new findings" if fail_on_new else "findings"
     lines.append("## ⛨ Bulwark scan")
     lines.append("")
-    lines.append(f"{verdict} — threshold: `{fail_on}` on {scope}.")
+    lines.append(f"{verdict} — threshold: {code_span(fail_on, 20)} on {scope}.")
     lines.append("")
-    lines.append(f"**Target:** `{result.get('target', '?')}` · "
-                 f"**Profile:** `{result.get('profile', '?')}` · "
-                 f"**Duration:** {result.get('duration_seconds', '?')}s")
+    duration = result.get("duration_seconds")
+    duration = f"{duration:g}s" if isinstance(duration, (int, float)) else "?"
+    lines.append(f"**Target:** {code_span(result.get('target', '?'))} · "
+                 f"**Profile:** {code_span(result.get('profile', '?'), 20)} · "
+                 f"**Duration:** {duration}")
     lines.append("")
 
     by_sev = summary.get("by_severity", {})
@@ -71,15 +88,15 @@ def render_markdown(result: dict, *, fail_on: str, gate_passed: bool,
         lines.append(f"| Severity |{status_col} Finding | Source |")
         lines.append(f"|---|{'---|' if diffed else ''}---|---|")
         for f in live[:_MAX_ROWS]:
-            sev = (f.get("severity") or "INFO").upper()
+            sev = _sev(f.get("severity"))
             row = [f"{_SEV_EMOJI.get(sev, '')} {sev}"]
             if diffed:
-                row.append(_STATUS_LABEL.get(f.get("status"), f.get("status") or ""))
-            title = _md_escape(f.get("title", "Untitled"))
+                row.append(_STATUS_LABEL.get(f.get("status"), ""))
+            title = _cell(f.get("title") or "Untitled")
             if f.get("cve_id"):
-                title += f" ({f['cve_id']})"
+                title += " " + _cell(f["cve_id"], 40)
             row.append(title)
-            row.append(_md_escape(f.get("source", "")))
+            row.append(_cell(f.get("source") or "-", 40))
             lines.append("| " + " | ".join(row) + " |")
         if len(live) > _MAX_ROWS:
             lines.append("")
@@ -92,8 +109,8 @@ def render_markdown(result: dict, *, fail_on: str, gate_passed: bool,
                      f"({len(resolved)})</summary>")
         lines.append("")
         for r in resolved[:_MAX_ROWS]:
-            lines.append(f"- {_md_escape(r.get('title'))} "
-                         f"({(r.get('severity') or 'INFO').upper()})")
+            lines.append(f"- {code_span(r.get('title') or 'Untitled', 160)} "
+                         f"({_sev(r.get('severity'))})")
         lines.append("")
         lines.append("</details>")
 
@@ -103,4 +120,4 @@ def render_markdown(result: dict, *, fail_on: str, gate_passed: bool,
 
 def _sev_rank(f: dict) -> int:
     order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
-    return order.get((f.get("severity") or "INFO").upper(), 9)
+    return order.get(str(f.get("severity") or "INFO").upper(), 9)

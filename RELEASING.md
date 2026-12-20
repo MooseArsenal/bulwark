@@ -46,8 +46,8 @@ The `release.yml` workflow then automatically:
    integration*).
 3. The name must be unique across the Marketplace; if "Bulwark" is taken, adjust
    the `name:` in `action.yml` before releasing.
-4. Consumers then use `uses: moose11b/bulwark@v1`. The `v1` tag tracks the
-   latest `v1.x`, so they get non-breaking updates automatically.
+4. Consumers then use `uses: MooseArsenal/bulwark@v2`. The `v2` tag tracks the
+   latest `v2.x`, so they get non-breaking updates automatically.
 
 ## Versioning
 

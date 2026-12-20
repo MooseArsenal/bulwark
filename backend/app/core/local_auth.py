@@ -11,7 +11,7 @@ Two primitives live here, both standard:
   * Password hashing with bcrypt (used directly rather than through passlib,
     whose 1.7.4 release misdetects bcrypt 5.x and can silently break — not a
     risk worth taking in an auth path).
-  * A signed session token: a short-lived HS256 JWT keyed on SECRET_KEY, with a
+  * A signed session token: a short-lived HS256 JWT keyed on BULWARK_SECRET_KEY, with a
     fixed `iss` of "bulwark-local" so the auth dependency can route it to this
     verifier and never confuse it with a Clerk/OIDC token.
 
@@ -20,7 +20,7 @@ Nothing here talks to the database; callers own user lookup and persistence.
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from jose import jwt
+from jose import JWTError, jwt
 
 from app.config import get_settings
 
@@ -55,6 +55,26 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
+class LocalAuthUnavailable(RuntimeError):
+    """Local sign-in cannot work safely with the current configuration."""
+
+
+def signing_key() -> str:
+    """The key session tokens are signed with.
+
+    An empty, short or placeholder BULWARK_SECRET_KEY would let anyone mint an
+    admin token, so in that case no token is issued and none is accepted, in
+    every environment (production start-up already refuses such a key).
+    """
+    key = settings.secret_key or ""
+    if len(key) < 32 or "change" in key.lower():
+        raise LocalAuthUnavailable(
+            "Local sign-in is disabled until BULWARK_SECRET_KEY is set to a unique "
+            "value of at least 32 characters (generate one with: openssl rand -hex 32)."
+        )
+    return key
+
+
 def create_local_token(user_id: str, role: str, email: str,
                        ttl_hours: int | None = None) -> str:
     """Issue a signed session token for a local user."""
@@ -68,14 +88,18 @@ def create_local_token(user_id: str, role: str, email: str,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=ttl)).timestamp()),
     }
-    return jwt.encode(claims, settings.secret_key, algorithm=_ALGORITHM)
+    return jwt.encode(claims, signing_key(), algorithm=_ALGORITHM)
 
 
 def verify_local_token(token: str) -> dict:
     """Verify a local session token. Raises jose.JWTError on any problem."""
+    try:
+        key = signing_key()
+    except LocalAuthUnavailable as exc:
+        raise JWTError(str(exc)) from None
     return jwt.decode(
         token,
-        settings.secret_key,
+        key,
         algorithms=[_ALGORITHM],
         issuer=LOCAL_ISSUER,
         options={"verify_aud": False},

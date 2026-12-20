@@ -308,10 +308,10 @@ class Settings(BaseSettings):
             problems.append("BULWARK_AUTH_MODE must be local, oidc, clerk or auto")
         if mode == "local" and self.bootstrap_admin_password and (
             "changeme" in self.bootstrap_admin_password.lower()
-            or len(self.bootstrap_admin_password) < 12
+            or len(self.bootstrap_admin_password) < 10
         ):
             problems.append(
-                "BULWARK_BOOTSTRAP_ADMIN_PASSWORD is weak (>=12 chars, not a placeholder)")
+                "BULWARK_BOOTSTRAP_ADMIN_PASSWORD is weak (>=10 chars, not a placeholder)")
         for label, url in [("Database", self.database_url), ("Redis", self.redis_url)]:
             if "changeme" in url.lower() or "replace_with" in url.lower():
                 problems.append(f"{label} password is still a placeholder")

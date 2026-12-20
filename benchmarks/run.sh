@@ -16,14 +16,14 @@
 #     --spec benchmarks/targets/vulnapi/openapi.yaml \
 #     --ground-truth benchmarks/targets/vulnapi/ground_truth.yaml \
 #     --outdir benchmarks/results \
-#     [--bulwark-image ghcr.io/moose11b/bulwark-cli:latest] \
+#     [--bulwark-image ghcr.io/moosearsenal/bulwark-cli:latest] \
 #     [--zap-image ghcr.io/zaproxy/zaproxy:stable] \
 #     [--no-zap]
 #
 set -euo pipefail
 
 TARGET="" URL="" SPEC="" GROUND_TRUTH="" OUTDIR="benchmarks/results"
-BULWARK_IMAGE="ghcr.io/moose11b/bulwark-cli:latest"
+BULWARK_IMAGE="ghcr.io/moosearsenal/bulwark-cli:latest"
 ZAP_IMAGE="ghcr.io/zaproxy/zaproxy:stable"
 RUN_ZAP=1
 

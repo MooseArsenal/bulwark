@@ -18,15 +18,15 @@ export function UserMenu() {
   return (
     <div className="flex items-center gap-2">
       <div className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
-           style={{ background: '#1D4ED8', color: 'white' }}
+           style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
            title={email}>
         {(email[0] || 'U').toUpperCase()}
       </div>
       <button
         onClick={localLogout}
         title="Sign out"
-        className="flex h-8 w-8 items-center justify-center rounded-md"
-        style={{ color: '#94A3B8' }}
+        aria-label="Sign out"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-ink-soft"
       >
         <LogOut size={16} />
       </button>

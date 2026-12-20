@@ -289,3 +289,27 @@ def test_markdown_summary_plain_run():
     assert "✅ **Gate passed**" in md
     assert "Only finding" in md
     assert "Since baseline" not in md
+
+
+def test_markdown_summary_confines_scanner_and_baseline_text_to_code_spans():
+    """A scanned site controls finding titles; a baseline file controls the
+    resolved list. Neither may reach the job summary as live Markdown."""
+    from app.services.summary_markdown import render_markdown
+    evil = "@octocat ![x](https://evil.example/p.png) <img src=x> | `tick` [l](http://e)"
+    result = {
+        "target": "http://t`x", "profile": "web", "duration_seconds": 1.5,
+        "summary": {"total": 1, "by_severity": {"HIGH": 1}, "new": 1, "recurring": 0, "resolved": 1},
+        "findings": [{"title": evil, "severity": "HIGH", "source": evil, "cve_id": evil,
+                      "status": "<b>new</b>"}],
+        "resolved_findings": [{"title": evil, "severity": "<script>"}],
+    }
+    md = render_markdown(result, fail_on="high", gate_passed=False)
+    import re
+    # Strip every code span (delimiter runs of 1-9 backticks), then nothing of
+    # the hostile text may remain outside one.
+    outside = re.sub(r"(`{1,9}) .*? \1", "", md)
+    for needle in ("@octocat", "![x]", "<img", "[l](", "<b>", "<script>", "evil.example"):
+        assert needle not in outside, needle
+    # A pipe inside a cell is escaped so it cannot add table columns.
+    row = next(l for l in md.splitlines() if l.startswith("| ") and "HIGH" in l)
+    assert len(re.findall(r"(?<!\\)\|", row)) == 5

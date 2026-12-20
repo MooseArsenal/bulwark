@@ -20,6 +20,7 @@ settings = get_settings()
 # Per-bucket limits: (max_requests, window_seconds)
 RATE_LIMITS = {
     "scan_launch": (10, 60),     # 10 scan launches per minute
+    "login":       (8, 60),      # 8 password attempts per minute per address
     "auth":        (20, 60),     # 20 auth calls per minute
     "siege":       (20, 60),     # 20 plan requests per minute (CPU-bound planner)
     "ai":          (10, 60),     # 10 AI assist calls per minute (plus a daily per-org quota)
@@ -42,6 +43,8 @@ def _bucket_for(request: Request) -> str:
         return "scan_launch"
     if path.startswith("/api/ai") and method == "POST":
         return "ai"
+    if method == "POST" and path.rstrip("/") in ("/api/auth/login", "/api/auth/change-password"):
+        return "login"
     if path.startswith("/api/auth") or path.startswith("/api/webhooks"):
         return "auth"
     if method in ("POST", "PUT", "PATCH", "DELETE"):

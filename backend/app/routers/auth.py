@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.core.auth import get_current_org, get_current_user
 from app.core.local_auth import (
+    LocalAuthUnavailable,
     create_local_token,
     hash_password,
     password_problems,
@@ -22,12 +23,12 @@ settings = get_settings()
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=1024)
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str = Field(min_length=1)
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=1, max_length=1024)
 
 
 def _require_local_mode():
@@ -80,7 +81,11 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     if not user.is_active:
         raise invalid
 
-    token = create_local_token(user.id, user.role, user.email)
+    try:
+        token = create_local_token(user.id, user.role, user.email)
+    except LocalAuthUnavailable as exc:
+        logger.error("auth.local_unavailable", reason="weak or missing BULWARK_SECRET_KEY")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
     logger.info("auth.local_login", user=user.id, email=user.email)
     return {
         "access_token": token,

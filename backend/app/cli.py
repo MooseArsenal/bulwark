@@ -156,6 +156,7 @@ async def _ai_fix_suggestions(result: dict) -> tuple[dict | None, str | None]:
             {**f, "id": f"finding-{i}"}
             for i, f in enumerate(result.get("findings") or [], start=1)
             if (f.get("severity") or "INFO").upper() in ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+            and not f.get("suppressed")
         ]
         if not candidates:
             return None, "No findings at LOW severity or above to suggest fixes for."

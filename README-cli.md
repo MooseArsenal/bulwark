@@ -183,7 +183,7 @@ report; they just don't fail a PR that didn't cause them.
 In GitHub Actions, store the baseline as an artifact or commit it, then:
 
 ```yaml
-- uses: moose11b/bulwark@v1
+- uses: MooseArsenal/bulwark@v2
   with:
     target: http://localhost:3000
     baseline-file: .bulwark/baseline.json

@@ -18,6 +18,28 @@ from app.core.local_auth import (
 )
 
 
+@pytest.fixture(autouse=True)
+def strong_secret(monkeypatch):
+    """Tokens are only issued under a usable signing key; give the tests one."""
+    monkeypatch.setattr(local_auth.settings, "secret_key", "k9" * 24)
+
+
+@pytest.mark.parametrize("weak", ["", "short", "change-me-in-production", "x" * 31,
+                                  "please-CHANGE-this-value-before-you-deploy-it"])
+def test_no_token_is_issued_or_accepted_under_a_weak_key(monkeypatch, weak):
+    from jose import JWTError, jwt
+    good = create_local_token("u", "admin", "a@b.com")
+    monkeypatch.setattr(local_auth.settings, "secret_key", weak)
+    with pytest.raises(local_auth.LocalAuthUnavailable):
+        create_local_token("u", "admin", "a@b.com")
+    # A token forged with the weak key itself must not verify either.
+    forged = jwt.encode({"iss": LOCAL_ISSUER, "sub": "attacker", "role": "admin"},
+                        weak or "x", algorithm="HS256")
+    for tok in (good, forged):
+        with pytest.raises(JWTError):
+            verify_local_token(tok)
+
+
 def test_password_hash_roundtrip():
     h = hash_password("correct horse battery staple")
     assert h != "correct horse battery staple"      # actually hashed

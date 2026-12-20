@@ -53,25 +53,24 @@ export function LocalSignIn() {
 
   const field: React.CSSProperties = {
     width: '100%', padding: '10px 12px', marginTop: 6, marginBottom: 14,
-    borderRadius: 8, border: '1px solid #1E293B', background: '#0B1220',
-    color: '#E2E8F0', fontSize: 14,
+    borderRadius: 8, border: '1px solid var(--line)', background: 'var(--field)',
+    color: 'var(--ink)', fontSize: 14,
   }
-  const label: React.CSSProperties = { color: '#94A3B8', fontSize: 13 }
+  const label: React.CSSProperties = { color: 'var(--ink-soft)', fontSize: 13 }
   const button: React.CSSProperties = {
     width: '100%', padding: '11px 12px', borderRadius: 8, border: 'none',
-    background: busy ? '#1E3A8A' : '#1D4ED8', color: 'white', fontWeight: 600,
-    fontSize: 14, cursor: busy ? 'default' : 'pointer',
+    background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 600,
+    fontSize: 14, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1,
   }
 
   return (
-    <div style={{ width: 360, background: '#0F172A', border: '1px solid #1E293B',
-                  borderRadius: 12, padding: 28 }}>
+    <div className="bulwark-card" style={{ width: 360, maxWidth: '100%', padding: 28 }}>
       {step === 'login' ? (
         <form onSubmit={onLogin}>
-          <h1 style={{ color: '#E2E8F0', fontSize: 18, fontWeight: 700, marginBottom: 4 }}>
+          <h1 className="text-ink" style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>
             Sign in
           </h1>
-          <p style={{ color: '#64748B', fontSize: 13, marginBottom: 20 }}>
+          <p className="text-ink-faint" style={{ fontSize: 13, marginBottom: 20 }}>
             Use your Bulwark account.
           </p>
           <label style={label}>Email</label>
@@ -86,10 +85,10 @@ export function LocalSignIn() {
         </form>
       ) : (
         <form onSubmit={onChange}>
-          <h1 style={{ color: '#E2E8F0', fontSize: 18, fontWeight: 700, marginBottom: 4 }}>
+          <h1 className="text-ink" style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>
             Set a new password
           </h1>
-          <p style={{ color: '#64748B', fontSize: 13, marginBottom: 20 }}>
+          <p className="text-ink-faint" style={{ fontSize: 13, marginBottom: 20 }}>
             Choose a password to finish setting up your account.
           </p>
           <label style={label}>New password</label>
