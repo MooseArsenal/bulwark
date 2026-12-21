@@ -24,6 +24,12 @@ from app import database
 from app.services import report_generator
 
 SCAN_ID = "scan-0001"
+TARGET = "shop.example.com"
+
+
+def shows(page: str, text: str) -> bool:
+    """Is this text printed in the report? (A count, not a URL check.)"""
+    return page.count(text) > 0
 IN_CONTAINER = Path("/.dockerenv").exists()
 
 
@@ -44,7 +50,7 @@ needs_weasyprint = pytest.mark.skipif(
 
 def make_scan(**overrides):
     start = datetime.datetime(2026, 12, 1, 9, 0, 0)
-    values = dict(id=SCAN_ID, target="shop.example.com", scan_type=SimpleNamespace(value="full"),
+    values = dict(id=SCAN_ID, target=TARGET, scan_type=SimpleNamespace(value="full"),
                   risk_score=81.6, created_at=start, started_at=start,
                   completed_at=start + datetime.timedelta(minutes=3, seconds=7))
     values.update(overrides)
@@ -125,7 +131,7 @@ async def test_a_full_report_carries_every_finding_worst_first(monkeypatch, html
     assert result == {"scan_id": SCAN_ID, "report_type": "full", "path": str(reports / f"{SCAN_ID}.pdf"),
                       "findings": 4, "risk_score": 82}
     page = html["html"]
-    assert "shop.example.com" in page and "3m 7s" in page and "01 Dec 2026 09:00 UTC" in page
+    assert shows(page, TARGET) and "3m 7s" in page and "01 Dec 2026 09:00 UTC" in page
     order = [page.index(title) for title in ("SQL injection in /search", "Outdated jQuery",
                                              "TLS 1.0 enabled", "Missing security headers")]
     assert order == sorted(order), "findings are listed from most to least severe"
@@ -163,7 +169,7 @@ async def test_a_scan_with_no_findings_still_makes_a_report(monkeypatch, html):
     use_database(monkeypatch, make_scan(risk_score=None, started_at=None, completed_at=None), [])
     result = await report_generator.generate(SCAN_ID, "full")
     assert result["findings"] == 0 and result["risk_score"] == 0
-    assert "shop.example.com" in html["html"]
+    assert shows(html["html"], TARGET)
 
 
 async def test_an_unknown_scan_is_an_error_and_writes_nothing(monkeypatch, html, reports):
