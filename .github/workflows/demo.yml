@@ -1,8 +1,13 @@
 # Record the README demo GIF from docs/demo/demo.tape, reproducibly, against
 # the in-repo VulnAPI target (no external images needed). Runs on demand and on
-# release, and commits the refreshed GIF back so the README always shows the
-# current CLI. Triggers only on changes to the tape or this workflow, so the
-# commit-back never loops.
+# release. The default branch is protected and only takes changes through a
+# pull request with passing checks, so a refreshed GIF is pushed to the
+# demo/refresh-gif branch and the run summary links to a one-click pull
+# request. A person opens it: a pull request opened by this workflow's own
+# token would not start CI, and could then never be merged.
+#
+# On any other branch the GIF is only uploaded as an artifact. A commit from
+# this workflow on top of a pull request would leave its head without checks.
 name: Demo
 
 on:
@@ -59,14 +64,23 @@ jobs:
           name: demo-gif
           path: docs/demo/demo.gif
 
-      - name: Commit the refreshed GIF
+      - name: Offer the refreshed GIF as a pull request
+        if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+        env:
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
-          if [ -n "$(git status --porcelain docs/demo/demo.gif)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add docs/demo/demo.gif
-            git commit -m "chore(demo): regenerate demo GIF [skip ci]"
-            git push
-          else
-            echo "Demo GIF unchanged."
+          if [ -z "$(git status --porcelain docs/demo/demo.gif)" ]; then
+            echo "Demo GIF unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git switch -C demo/refresh-gif
+          git add docs/demo/demo.gif
+          git commit -m "chore(demo): regenerate demo GIF"
+          git push --force origin demo/refresh-gif
+          {
+            echo "The demo GIF changed. It is on the \`demo/refresh-gif\` branch."
+            echo
+            echo "[Open a pull request](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${BASE}...demo/refresh-gif?expand=1)"
+          } >> "$GITHUB_STEP_SUMMARY"
