@@ -1,7 +1,7 @@
 # Web framework
 fastapi==0.115.5
 uvicorn[standard]==0.32.1
-python-multipart==0.0.20
+python-multipart==0.0.31
 
 # Database
 sqlalchemy[asyncio]==2.0.36
@@ -21,19 +21,19 @@ celery-redbeat==2.2.0
 flower==2.0.1
 
 # Auth
-python-jose[cryptography]==3.4.0
+python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4
 bcrypt>=4.1          # used directly by local auth (passlib 1.7.4 misdetects bcrypt 5.x)
 svix==1.36.0
 
 # HTTP client
 httpx==0.28.0
-requests==2.32.4
+requests==2.33.0
 beautifulsoup4==4.12.3
 
 # Security scanning
 python-nmap==0.7.1
-dnspython==2.7.0
+dnspython==2.9.2
 
 # AI assist (optional feature, off by default; imported lazily)
 anthropic==2.22.0
@@ -42,23 +42,22 @@ anthropic==2.22.0
 stripe==11.3.0
 
 # Reports
-weasyprint==62.3
-pydyf<0.11   # weasyprint 62.x is incompatible with pydyf>=0.11
+weasyprint==70.0
 jinja2==3.1.6
 
 # Notifications
 slack-sdk==3.33.4
-aiosmtplib==3.0.2
+aiosmtplib==5.1.2
 
 # Utilities
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 structlog==24.4.0
 tenacity==9.0.0
 pytz==2024.2
 pyyaml==6.0.2
 
 # Tests
-pytest==8.3.4
-pytest-asyncio==0.24.0
-anyio==4.6.2.post1
+pytest==9.0.3
+pytest-asyncio==1.5.0
+anyio==4.14.2
 aiosqlite==0.22.1   # in-memory DB for the database-free unit tests (tests_unit/)
