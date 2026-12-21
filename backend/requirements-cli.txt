@@ -1,11 +1,11 @@
 # Minimal dependencies for the standalone Bulwark CLI (no DB/web server).
-httpx==0.28.0
+httpx==0.29.0
 dnspython==2.9.2
 python-nmap==0.7.1
-beautifulsoup4==4.12.3
+beautifulsoup4==4.15.0
 structlog==24.4.0
-pydantic==2.10.1
-pydantic-settings==2.6.1
-pyyaml==6.0.2
+pydantic==2.14.4
+pydantic-settings==2.16.4
+pyyaml==6.0.5
 # Optional: only imported when --ai-fixes is used.
 anthropic==2.22.0
