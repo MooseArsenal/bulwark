@@ -26,9 +26,9 @@ jobs:
   record:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -54,12 +54,12 @@ jobs:
           cp benchmarks/targets/vulnapi/openapi.yaml openapi.yaml
 
       - name: Record the GIF
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: docs/demo/demo.tape
 
       - name: Upload GIF artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: demo-gif
           path: docs/demo/demo.gif
