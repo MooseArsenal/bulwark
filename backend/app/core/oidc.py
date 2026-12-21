@@ -13,7 +13,8 @@ already-trusted issuer.
 """
 import httpx
 import structlog
-from jose import jwt, JWTError
+from app.core import tokens
+from app.core.tokens import JWTError
 
 logger = structlog.get_logger()
 
@@ -59,10 +60,7 @@ async def verify_oidc_token(token: str, *, issuer: str, audience: str | None) ->
 
     Raises JWTError on any failure — callers translate that to a 401.
     """
-    try:
-        kid = jwt.get_unverified_header(token).get("kid")
-    except JWTError:
-        raise
+    kid = tokens.unverified_header(token).get("kid")
 
     keys = await _jwks(issuer)
     signing_key = next((k for k in keys.get("keys", []) if k.get("kid") == kid), None)
@@ -73,15 +71,7 @@ async def verify_oidc_token(token: str, *, issuer: str, audience: str | None) ->
     if signing_key is None:
         raise JWTError("No matching signing key for token")
 
-    # verify_aud is enabled only when an audience is configured; many IdPs put
-    # the client id in `aud`, some in `azp`. Requiring it when set is the
-    # stronger posture.
-    options = {"verify_aud": audience is not None}
-    return jwt.decode(
-        token,
-        signing_key,
-        algorithms=[signing_key.get("alg", "RS256")],
-        issuer=issuer,
-        audience=audience,
-        options=options,
-    )
+    # The audience is checked only when one is configured; many IdPs put the
+    # client id in `aud`, some in `azp`. Requiring it when set is the stronger
+    # posture.
+    return tokens.verify_with_jwk(token, signing_key, issuer=issuer, audience=audience)

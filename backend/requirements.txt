@@ -21,7 +21,7 @@ celery-redbeat==2.2.0
 flower==2.0.1
 
 # Auth
-python-jose[cryptography]==3.5.0
+PyJWT[crypto]==2.15.1
 passlib[bcrypt]==1.7.4
 bcrypt>=4.1          # used directly by local auth (passlib 1.7.4 misdetects bcrypt 5.x)
 svix==1.36.0

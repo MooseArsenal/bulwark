@@ -21,7 +21,8 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from jose import JWTError, jwt
+from app.core import tokens
+from app.core.tokens import JWTError
 
 from app.config import get_settings
 
@@ -114,22 +115,16 @@ def create_local_token(user_id: str, role: str, email: str,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=ttl)).timestamp()),
     }
-    return jwt.encode(claims, signing_key(), algorithm=_ALGORITHM)
+    return tokens.encode(claims, signing_key(), algorithm=_ALGORITHM)
 
 
 def verify_local_token(token: str) -> dict:
-    """Verify a local session token. Raises jose.JWTError on any problem."""
+    """Verify a local session token. Raises tokens.JWTError on any problem."""
     try:
         key = signing_key()
     except LocalAuthUnavailable as exc:
         raise JWTError(str(exc)) from None
-    return jwt.decode(
-        token,
-        key,
-        algorithms=[_ALGORITHM],
-        issuer=LOCAL_ISSUER,
-        options={"verify_aud": False},
-    )
+    return tokens.verify_with_secret(token, key, algorithm=_ALGORITHM, issuer=LOCAL_ISSUER)
 
 
 # Basic password policy. Deliberately modest — the point is to stop "admin"
