@@ -14,6 +14,10 @@ on:
       - "benchmarks/**"
       - ".github/workflows/benchmark.yml"
 
+# The token these jobs get can read the repository and nothing else.
+permissions:
+  contents: read
+
 jobs:
   # Fast, dependency-light validation of the scoring logic — runs on every
   # benchmarks/** change without needing Docker or the target images.

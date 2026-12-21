@@ -11,15 +11,21 @@ import time
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwt
-from jose.utils import long_to_base64
+import base64
 
 from app.config import get_settings
 from app.core import auth as auth_mod
 from app.core import oidc as oidc_mod
+from app.core import tokens
+from app.core.tokens import JWTError
 
 CLERK_ISSUER = "https://loved-jaguar-55.clerk.accounts.dev"
 OIDC_ISSUER = "https://id.example.com/realms/main"
+
+
+def _b64(number: int) -> str:
+    raw = number.to_bytes((number.bit_length() + 7) // 8, "big")
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
 
 def _keypair(kid: str):
@@ -32,8 +38,8 @@ def _keypair(kid: str):
     nums = key.public_key().public_numbers()
     jwk = {
         "kty": "RSA", "kid": kid, "alg": "RS256", "use": "sig",
-        "n": long_to_base64(nums.n).decode(),
-        "e": long_to_base64(nums.e).decode(),
+        "n": _b64(nums.n),
+        "e": _b64(nums.e),
     }
     return pem, jwk
 
@@ -44,7 +50,7 @@ def _token(private_pem, kid, *, iss, sub, aud=None, extra=None):
         claims["aud"] = aud
     if extra:
         claims.update(extra)
-    return jwt.encode(claims, private_pem, algorithm="RS256", headers={"kid": kid})
+    return tokens.encode(claims, private_pem, algorithm="RS256", headers={"kid": kid})
 
 
 @pytest.fixture(autouse=True)
@@ -155,7 +161,6 @@ async def test_oidc_wrong_audience_is_rejected(monkeypatch):
 
     monkeypatch.setattr(oidc_mod, "_jwks", _jwks)
 
-    from jose import JWTError
     with pytest.raises(JWTError):
         await oidc_mod.verify_oidc_token(token, issuer=OIDC_ISSUER, audience="bulwark")
 
@@ -164,14 +169,13 @@ async def test_oidc_expired_token_is_rejected(monkeypatch):
     pem, jwk = _keypair("oidc-3")
     claims = {"iss": OIDC_ISSUER, "sub": "carol",
               "iat": int(time.time()) - 600, "exp": int(time.time()) - 300}
-    token = jwt.encode(claims, pem, algorithm="RS256", headers={"kid": "oidc-3"})
+    token = tokens.encode(claims, pem, algorithm="RS256", headers={"kid": "oidc-3"})
 
     async def _jwks(issuer, *, force=False):
         return {"keys": [jwk]}
 
     monkeypatch.setattr(oidc_mod, "_jwks", _jwks)
 
-    from jose import JWTError
     with pytest.raises(JWTError):
         await oidc_mod.verify_oidc_token(token, issuer=OIDC_ISSUER, audience=None)
 

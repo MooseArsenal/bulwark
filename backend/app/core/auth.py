@@ -3,7 +3,8 @@ from starlette.requests import HTTPConnection
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from jose import jwt, JWTError
+from app.core import tokens
+from app.core.tokens import JWTError
 import httpx
 import structlog
 from sqlalchemy import func
@@ -52,8 +53,8 @@ async def _verify_clerk_token(token: str) -> dict:
         raise _unauthorised("Clerk authentication is not configured")
 
     try:
-        unverified = jwt.get_unverified_claims(token)
-        header = jwt.get_unverified_header(token)
+        unverified = tokens.unverified_claims(token)
+        header = tokens.unverified_header(token)
     except JWTError as exc:
         logger.warning("auth.malformed_jwt", error=str(exc))
         raise _unauthorised("Malformed token")
@@ -89,13 +90,8 @@ async def _verify_clerk_token(token: str) -> dict:
         raise _unauthorised("Token signing key not found")
 
     try:
-        return jwt.decode(
-            token,
-            signing_key,
-            algorithms=[signing_key.get("alg", "RS256")],
-            issuer=trusted_issuer,
-            options={"verify_aud": False},  # Clerk JWTs don't always set aud
-        )
+        # No audience: Clerk JWTs don't always set aud.
+        return tokens.verify_with_jwk(token, signing_key, issuer=trusted_issuer)
     except JWTError as exc:
         logger.warning("auth.invalid_jwt", error=str(exc))
         raise _unauthorised("Invalid or expired token")
@@ -161,7 +157,7 @@ async def _resolve_oidc_user(db: AsyncSession, claims: dict) -> User:
 
 def _issuer_of(token: str) -> str | None:
     try:
-        return (jwt.get_unverified_claims(token).get("iss") or "").rstrip("/") or None
+        return (tokens.unverified_claims(token).get("iss") or "").rstrip("/") or None
     except JWTError:
         return None
 
@@ -241,7 +237,6 @@ async def get_current_user(
     # The token cannot select an arbitrary verifier — an unrecognised issuer
     # is rejected rather than fetched from.
     if settings.oidc_enabled and token_issuer == settings.oidc_issuer.rstrip("/"):
-        from jose import JWTError as _JWTError
         from app.core.oidc import verify_oidc_token
         try:
             claims = await verify_oidc_token(
@@ -249,7 +244,7 @@ async def get_current_user(
                 issuer=settings.oidc_issuer.rstrip("/"),
                 audience=settings.oidc_client_id or None,
             )
-        except _JWTError as exc:
+        except JWTError as exc:
             logger.warning("auth.oidc_invalid", error=str(exc))
             raise _unauthorised("Invalid or expired token")
         except httpx.HTTPError as exc:

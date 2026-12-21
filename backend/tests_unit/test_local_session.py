@@ -149,10 +149,10 @@ async def test_a_bearer_token_needs_no_csrf_header(ctx):
 
 
 async def test_no_session_means_401_and_a_foreign_token_in_the_cookie_is_refused(ctx):
-    from jose import jwt
+    from app.core.tokens import encode
     async with ctx.client() as c:
         assert (await c.get("/api/probe")).status_code == 401
-        other = jwt.encode({"iss": "https://elsewhere.example", "sub": "x"}, "k" * 40, algorithm="HS256")
+        other = encode({"iss": "https://elsewhere.example", "sub": "x"}, "k" * 40, algorithm="HS256")
         c.cookies.set(SESSION_COOKIE, other)
         assert (await c.get("/api/probe")).status_code == 401
 

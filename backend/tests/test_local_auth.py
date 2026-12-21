@@ -27,13 +27,13 @@ def strong_secret(monkeypatch):
 @pytest.mark.parametrize("weak", ["", "short", "change-me-in-production", "x" * 31,
                                   "please-CHANGE-this-value-before-you-deploy-it"])
 def test_no_token_is_issued_or_accepted_under_a_weak_key(monkeypatch, weak):
-    from jose import JWTError, jwt
+    from app.core.tokens import JWTError, encode
     good = create_local_token("u", "admin", "a@b.com")
     monkeypatch.setattr(local_auth.settings, "secret_key", weak)
     with pytest.raises(local_auth.LocalAuthUnavailable):
         create_local_token("u", "admin", "a@b.com")
     # A token forged with the weak key itself must not verify either.
-    forged = jwt.encode({"iss": LOCAL_ISSUER, "sub": "attacker", "role": "admin"},
+    forged = encode({"iss": LOCAL_ISSUER, "sub": "attacker", "role": "admin"},
                         weak or "x", algorithm="HS256")
     for tok in (good, forged):
         with pytest.raises(JWTError):
@@ -69,22 +69,22 @@ def test_token_roundtrip_and_claims():
 
 
 def test_expired_token_rejected():
-    from jose import JWTError
+    from app.core.tokens import JWTError
     tok = create_local_token("u", "analyst", "a@b.com", ttl_hours=-1)
     with pytest.raises(JWTError):
         verify_local_token(tok)
 
 
 def test_tampered_token_rejected():
-    from jose import JWTError
+    from app.core.tokens import JWTError
     tok = create_local_token("u", "analyst", "a@b.com")
     with pytest.raises(JWTError):
         verify_local_token(tok + "x")
 
 
 def test_token_signed_with_other_secret_rejected(monkeypatch):
-    from jose import jwt, JWTError
-    forged = jwt.encode(
+    from app.core.tokens import JWTError, encode
+    forged = encode(
         {"iss": LOCAL_ISSUER, "sub": "attacker", "role": "admin"},
         "a-different-secret", algorithm="HS256",
     )
