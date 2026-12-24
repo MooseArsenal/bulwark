@@ -275,12 +275,17 @@ export default function DashboardPage() {
             <div className="flex h-40 flex-col items-center justify-center gap-3">
               <Clock className="h-8 w-8" style={{ color: 'var(--line-strong)' }} />
               <p className="text-sm" style={{ color: 'var(--ink-faint)' }}>No scans yet</p>
-              <Link
-                href="/dashboard/scans/new"
-                className="text-xs px-3 py-1.5 btn-accent"
-              >
-                Launch first scan
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/dashboard/scans/new"
+                  className="text-xs px-3 py-1.5 btn-accent"
+                >
+                  Launch first scan
+                </Link>
+                <Link href="/dashboard/sample" className="text-xs hover:underline" style={{ color: 'var(--accent-text)' }}>
+                  See a sample scan
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="space-y-2">
@@ -302,7 +307,15 @@ export default function DashboardPage() {
               View all →
             </Link>
           </div>
-          {!findings || findings.length === 0 ? (
+          {(!findings || findings.length === 0) && completedScans.length === 0 ? (
+            // No completed scan to speak for, so "no critical findings" would
+            // be a claim Bulwark has no evidence for.
+            <div className="flex h-40 flex-col items-center justify-center gap-2">
+              <Shield className="h-8 w-8" style={{ color: 'var(--line-strong)' }} />
+              <p className="text-sm" style={{ color: 'var(--ink-faint)' }}>No completed scan yet</p>
+              <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>Findings appear here after a scan completes</p>
+            </div>
+          ) : !findings || findings.length === 0 ? (
             <div className="flex h-40 flex-col items-center justify-center gap-2">
               <Shield className="h-8 w-8" style={{ color: 'var(--good)' }} />
               <p className="text-sm" style={{ color: 'var(--good)' }}>No critical findings</p>
