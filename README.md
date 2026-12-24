@@ -156,7 +156,7 @@ reproduce.
 ## Running the full platform
 
 ```bash
-cp .env.example .env     # set the two passwords (see below); no external accounts required
+cp .env.example .env     # set two passwords and a secret key (see below); no external accounts required
 docker compose up --build
 # dashboard -> http://localhost:3001
 # API docs  -> http://localhost:8000/docs
@@ -166,6 +166,10 @@ There are no default passwords. Compose stops with a message until
 `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are set in `.env`; generate each with
 `openssl rand -hex 24` and paste the same value into the matching
 `BULWARK_DATABASE_URL` / `BULWARK_REDIS_URL` / `BULWARK_CELERY_*` URLs.
+
+Also set `BULWARK_SECRET_KEY`, which signs sign-in sessions. It ships blank,
+and sign-in is refused until it is at least 32 characters; `openssl rand -hex 32`
+makes one.
 
 On first start it creates an admin and prints a one-time password in the
 backend logs:
@@ -177,6 +181,11 @@ docker compose logs backend | grep -A1 bootstrap.admin_created
 Sign in at http://localhost:3001 with `admin@bulwark.local` and that password;
 you'll be prompted to set your own. That's the whole setup — no Clerk account,
 no third-party service.
+
+A new install has no scans. **See a sample scan**, on the dashboard, shows a
+made-up completed scan so you can read a result before running one. It is
+labelled as a sample, is never stored, and does not appear in your scans,
+findings, reports or counts.
 
 **Ports.** API `8000`, dashboard `3001`. Compose publishes both, and Postgres,
 Redis and Flower, on `127.0.0.1` only. To reach the API and dashboard from

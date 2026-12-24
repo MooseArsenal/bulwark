@@ -94,10 +94,15 @@ export default function ScansPage() {
             style={{ background: 'var(--surface)' }}>
             <Radar className="h-10 w-10" style={{ color: 'var(--line-strong)' }} />
             <p className="text-sm" style={{ color: 'var(--ink-faint)' }}>No scans found</p>
-            <Link href="/dashboard/scans/new"
-              className="text-xs px-3 py-1.5 btn-accent">
-              Launch first scan
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link href="/dashboard/scans/new"
+                className="text-xs px-3 py-1.5 btn-accent">
+                Launch first scan
+              </Link>
+              <Link href="/dashboard/sample" className="text-xs hover:underline" style={{ color: 'var(--accent-text)' }}>
+                See a sample scan
+              </Link>
+            </div>
           </div>
         ) : (
           (scans ?? []).map((scan: any) => {

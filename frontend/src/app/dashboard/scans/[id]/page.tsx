@@ -6,7 +6,8 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { isClerk } from '@/lib/authMode'
-import { formatRelative, riskColor, severityChip, severityInk, tint } from '@/lib/utils'
+import { FindingItem } from '@/components/scans/FindingItem'
+import { formatRelative, riskColor, severityInk, tint } from '@/lib/utils'
 import {
   Shield, Target, ShieldAlert, CheckSquare,
   FileText, ExternalLink, ChevronLeft, Clock, Zap,
@@ -230,53 +231,7 @@ export default function ScanDetailPage() {
           ) : (
             <div>
               {(findings ?? []).map((f: any, i: number) => (
-                <div key={f.id}
-                  className="flex items-start gap-3 px-4 py-3 transition-colors hover-wash"
-                  style={{ background: 'var(--surface)', borderTop: i > 0 ? '0.5px solid var(--line)' : undefined }}>
-                  <span className="text-xs font-medium rounded-full px-2 py-0.5 shrink-0 mt-0.5"
-                    style={severityChip(f.severity)}>
-                    {f.severity}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium" style={{ color: 'var(--ink)' }}>{f.title}</p>
-                    {f.description && (
-                      <p className="text-xs mt-0.5 line-clamp-2" style={{ color: 'var(--ink-faint)' }}>
-                        {f.description}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                      {f.cvss_score > 0 && (
-                        <span className="text-xs" style={{ color: 'var(--ink-faint)' }}>
-                          CVSS {f.cvss_score.toFixed(1)}
-                        </span>
-                      )}
-                      {f.is_in_kev && (
-                        <span className="text-xs font-medium rounded px-1.5 py-0.5"
-                          style={severityChip('CRITICAL')}>
-                          CISA KEV
-                        </span>
-                      )}
-                      {f.owasp_category && (
-                        <span className="text-xs" style={{ color: 'var(--ink-faint)' }}>
-                          {f.owasp_category}
-                        </span>
-                      )}
-                      <span className="text-xs" style={{ color: 'var(--line-strong)' }}>{f.source}</span>
-                    </div>
-                    {f.remediation && (
-                      <p className="text-xs mt-2 rounded px-2 py-1.5"
-                        style={{ background: 'var(--ground)', color: 'var(--ink-faint)', border: '0.5px solid var(--line)' }}>
-                        {f.remediation}
-                      </p>
-                    )}
-                  </div>
-                  {f.cve_id?.startsWith('CVE-') && (
-                    <a href={`https://nvd.nist.gov/vuln/detail/${f.cve_id}`}
-                      target="_blank" rel="noopener noreferrer" className="shrink-0 mt-0.5">
-                      <ExternalLink className="h-3.5 w-3.5" style={{ color: 'var(--ink-faint)' }} />
-                    </a>
-                  )}
-                </div>
+                <FindingItem key={f.id} finding={f} first={i === 0} />
               ))}
             </div>
           )}

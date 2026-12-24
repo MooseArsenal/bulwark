@@ -1,6 +1,8 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
 import { Search, Shield } from 'lucide-react'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 
@@ -19,7 +21,25 @@ const PAGE_TITLES: Record<string, { title: string; sub: string }> = {
   '/dashboard/settings':   { title: 'Settings',     sub: 'Organisation and billing' },
 }
 
+/* What the scans actually support saying. The badge used to read "Defended"
+   always, including on an install that had never scanned anything. */
+function usePosture(): { label: string; tone: 'good' | 'crit' | 'none' } {
+  const { data: scans } = useQuery({
+    queryKey: ['scans-recent'],
+    queryFn: () => api.get('/api/scans?limit=8').then(r => r.data),
+  })
+  const { data: critical } = useQuery({
+    queryKey: ['findings-critical'],
+    queryFn: () => api.get('/api/findings?severity=CRITICAL&limit=5').then(r => r.data),
+  })
+  if (!Array.isArray(scans) || !Array.isArray(critical)) return { label: '', tone: 'none' }
+  if (critical.length > 0) return { label: 'Critical findings open', tone: 'crit' }
+  if (scans.some((s: any) => s.status === 'completed')) return { label: 'No critical findings', tone: 'good' }
+  return { label: 'Not scanned yet', tone: 'none' }
+}
+
 export function TopBar() {
+  const posture = usePosture()
   const pathname = usePathname()
   const base = '/' + pathname.split('/').slice(1, 3).join('/')
   const meta = PAGE_TITLES[base] ?? { title: 'Bulwark', sub: '' }
@@ -59,16 +79,20 @@ export function TopBar() {
           </kbd>
         </div>
 
-        {/* Shield status indicator */}
-        <div
-          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5"
-          style={{ background: 'var(--good-wash)', border: '0.5px solid var(--good)' }}
-        >
-          <Shield className="h-3.5 w-3.5 text-good" />
-          <span className="text-xs font-medium text-good">
-            Defended
-          </span>
-        </div>
+        {/* Posture, from the scans. Blank until both answers are in. */}
+        {posture.label && (
+          <div
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5"
+            style={{
+              background: posture.tone === 'good' ? 'var(--good-wash)' : posture.tone === 'crit' ? 'var(--crit-wash)' : 'var(--surface)',
+              border: `0.5px solid ${posture.tone === 'good' ? 'var(--good)' : posture.tone === 'crit' ? 'var(--crit)' : 'var(--line-strong)'}`,
+              color: posture.tone === 'good' ? 'var(--good)' : posture.tone === 'crit' ? 'var(--crit)' : 'var(--ink-faint)',
+            }}
+          >
+            <Shield className="h-3.5 w-3.5" />
+            <span className="text-xs font-medium">{posture.label}</span>
+          </div>
+        )}
 
         <ThemeToggle />
       </div>

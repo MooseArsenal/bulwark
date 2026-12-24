@@ -84,12 +84,13 @@ from app.routers import (
     auth, scans, findings, assets, owasp,
     killchain, osint, compliance, reports,
     schedules, alerts, billing, webhooks, admin, threatintel, credentials,
-    ai, siege,
+    ai, siege, sample,
 )
 
 app.include_router(auth.router,       prefix="/api/auth",       tags=["Auth"])
 app.include_router(scans.router,      prefix="/api/scans",      tags=["Scans"])
 app.include_router(findings.router,   prefix="/api/findings",   tags=["Findings"])
+app.include_router(sample.router,     prefix="/api/sample",     tags=["Sample"])
 app.include_router(assets.router,     prefix="/api/assets",     tags=["Assets"])
 app.include_router(owasp.router,      prefix="/api/owasp",      tags=["OWASP"])
 app.include_router(killchain.router,  prefix="/api/killchain",  tags=["Kill Chain"])
